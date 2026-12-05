@@ -1,5 +1,4 @@
 import { formatDay, todayISO } from '../domain/dates';
-import { proteinSum } from '../domain/nutrition';
 import { daysOutLabel } from '../domain/plan';
 import { PHASE_LABEL } from '../domain/types';
 import { dayStatus, streakEnding, streakLabel, trackingStart } from '../domain/stats';
@@ -9,7 +8,6 @@ import { useStore } from '../state/Store';
 import { markRest, setDayLocation } from '../state/updates';
 import { prescription } from './format';
 import { useEditorFocus } from './editorFocus';
-import { ProteinGauge } from './ProteinGauge';
 import { WeekStrip } from './WeekStrip';
 import { QuickLog } from './QuickLog';
 
@@ -46,9 +44,10 @@ export function TodayScreen({ selectedDate }: { selectedDate?: string }) {
   return (
     <div className="screen">
       <header className="top">
-        <p className="wordmark">Hybrid</p>
+        <h1 className="wordmark">Workout</h1>
         <p className="streak">{streakLabel(streak)}</p>
       </header>
+      <WeekStrip focus={focus} onOpen={(day) => open({ name: 'session', date: day })} />
       <div className="today-head">
         <div>
           <p className="kicker">{formatDay(focus)}</p>
@@ -65,7 +64,6 @@ export function TodayScreen({ selectedDate }: { selectedDate?: string }) {
             ))}
           </div>
         </div>
-        <ProteinGauge grams={proteinSum(snapshot.foodLog.filter((entry) => entry.date === today))} target={snapshot.nutrition.proteinTargetG} size={96} />
       </div>
       {plan.showBanner && plan.eventName && plan.phase ? (
         <p className="pill">
@@ -74,7 +72,7 @@ export function TodayScreen({ selectedDate }: { selectedDate?: string }) {
         </p>
       ) : null}
       {plan.showBanner && plan.phaseNote ? <p className="note">{plan.phaseNote}</p> : null}
-      <h1>{rested ? 'Rest' : title}</h1>
+      <h2 className="session-title">{rested ? 'Rest' : title}</h2>
       <p className="lede">{rested ? 'You marked today as rest.' : summary}</p>
       {guidance && !rested && !plan.rest ? <p className="guidance">{guidance}</p> : null}
       {done ? <p className="done-flag">Done today.</p> : null}
@@ -115,8 +113,7 @@ export function TodayScreen({ selectedDate }: { selectedDate?: string }) {
           ))}
         </ol>
       ) : null}
-      <WeekStrip focus={focus} onOpen={(day) => open({ name: 'session', date: day })} />
-      <QuickLog date={focus} placement="dock" />
+      <QuickLog date={focus} />
     </div>
   );
 }

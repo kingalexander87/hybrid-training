@@ -2,7 +2,7 @@ import type { TabName } from '../state/Store';
 import { useStore } from '../state/Store';
 
 const TABS: { id: TabName; label: string; icon: 'today' | 'food' | 'weight' | 'history' | 'more' }[] = [
-  { id: 'today', label: 'Today', icon: 'today' },
+  { id: 'today', label: 'Workout', icon: 'today' },
   { id: 'nutrition', label: 'Food', icon: 'food' },
   { id: 'weight', label: 'Weight', icon: 'weight' },
   { id: 'history', label: 'History', icon: 'history' },

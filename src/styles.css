@@ -87,7 +87,15 @@ ul, ol { margin: 0.4rem 0 0; padding-left: 1.1rem; }
   z-index: 5;
 }
 .skip:focus { top: 8px; }
-:root { --shell: 480px; }
+:root { --shell: 480px; --rail: 0px; }
+h1.wordmark { font-size: 1.35rem; font-weight: 560; }
+h2.session-title {
+  font-family: var(--serif);
+  font-size: 2.4rem;
+  line-height: 1.05;
+  font-weight: 560;
+  letter-spacing: -0.03em;
+}
 /* Unfolded inner display, or any wide-and-tall viewport. A short landscape phone stays on --shell 480. */
 @media (min-width: 600px) and (min-height: 520px) {
   :root { --shell: 1040px; }
@@ -543,6 +551,53 @@ textarea { min-height: 96px; resize: vertical; }
 .inline-form { display: flex; flex-direction: column; gap: 8px; }
 .ex-head { display: flex; flex-direction: column; gap: 4px; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 699px) {
+  .app:has(.workspace.is-session) .nav { display: none; }
+}
+/* Unfolded book-style screen: tabs become a right rail. A narrow phone keeps the bottom bar. */
+@media (min-width: 700px) and (min-height: 500px), (horizontal-viewport-segments: 2), (spanning: single-fold-vertical) {
+  :root { --rail: 88px; }
+  .app {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--rail);
+    align-items: start;
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .main {
+    min-width: 0;
+    padding-left: max(18px, env(safe-area-inset-left));
+    padding-right: 16px;
+    padding-bottom: calc(28px + env(safe-area-inset-bottom));
+  }
+  .nav {
+    position: sticky;
+    top: 0;
+    left: auto;
+    bottom: auto;
+    transform: none;
+    width: auto;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: stretch;
+    gap: 2px;
+    grid-template-columns: none;
+    border-top: 0;
+    border-left: 1px solid var(--line);
+    padding: calc(8px + env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) 6px;
+  }
+  .nav-btn { min-height: 64px; min-width: 64px; }
+  .finish-bar,
+  .workspace.is-today .finish-bar {
+    left: 50%;
+    right: auto;
+    bottom: 0;
+    width: calc(min(100vw, var(--shell)) - var(--rail));
+    transform: translateX(calc(-50% - var(--rail) / 2));
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto !important; transition: none !important; }
 }

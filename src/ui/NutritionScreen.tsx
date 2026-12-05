@@ -59,7 +59,6 @@ export function NutritionScreen() {
         </button>
       </div>
       <ProteinGauge grams={total} target={target} />
-      <QuickLog date={date} placement="dock" />
       <label className="field inline">
         <span>Daily protein target</span>
         <Numberish value={target} onChange={(value) => update((state) => setProteinTarget(state, value))} />
@@ -138,6 +137,9 @@ export function NutritionScreen() {
           </button>
         </form>
       </section>
+      <QuickLog date={date} />
+      </div>
+      <div className="food-col">
       <section>
         <h2>Log</h2>
         {entries.length === 0 ? <p className="note">Nothing logged yet. Tap a food to add it with the current time.</p> : null}
@@ -159,8 +161,6 @@ export function NutritionScreen() {
           ))}
         </ul>
       </section>
-      </div>
-      <div className="food-col">
       <section className="card">
         <h2>Meal windows</h2>
         <ul className="windows">
