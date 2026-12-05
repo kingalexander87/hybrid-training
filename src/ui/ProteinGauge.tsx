@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-/** 270° arc, gap centered on the bottom. 0° is 12 o’clock, clockwise. */
+/** 270° arc. 0° is 12 o’clock, clockwise. Gap is centered at 6 o’clock. */
 function arc(cx: number, cy: number, r: number, start: number, end: number): string {
   const point = (deg: number) => {
     const rad = ((deg - 90) * Math.PI) / 180;
@@ -12,7 +12,8 @@ function arc(cx: number, cy: number, r: number, start: number, end: number): str
   return `M ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 ${large} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`;
 }
 
-const START = 135;
+/** 7:30, then clockwise over 12 to 4:30. */
+const START = 225;
 const SWEEP = 270;
 
 export function ProteinGauge({
