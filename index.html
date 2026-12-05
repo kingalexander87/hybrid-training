@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="description" content="Hybrid Training: today's session, meals, weight trend, and recovery. Works offline on your phone." />
-    <meta name="theme-color" content="#12110f" />
+    <meta name="theme-color" content="#ffffff" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -17,7 +17,11 @@
       try {
         var raw = localStorage.getItem('hybrid-training');
         var theme = raw ? JSON.parse(raw).settings.theme : 'system';
-        if (theme === 'dark' || theme === 'light') document.documentElement.setAttribute('data-theme', theme);
+        var dark = theme === 'dark' || (theme !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+        document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', dark ? '#000000' : '#ffffff');
       } catch (e) {}
     </script>
   </head>

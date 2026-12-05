@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { formatDuration, formatMiles, formatPace } from '../domain/cardioImport';
-import { formatMonth, mondayOf, parseISO, todayISO } from '../domain/dates';
+import { formatDay, formatMonth, formatWeekday, mondayOf, parseISO, todayISO } from '../domain/dates';
 import { planFor, sessionOn } from '../state/sessions';
 import { dayStatus, streakEnding, streakLabel, trackingStart, weekVolume, type DayMark } from '../domain/stats';
 import { useStore } from '../state/Store';
@@ -57,7 +57,7 @@ export function HistoryScreen() {
               <span>
                 <strong>{entry.name}</strong>
                 <small>
-                  {entry.date} · {formatDuration(entry.durationSec)}
+                  {formatDay(entry.date)} · {formatDuration(entry.durationSec)}
                   {entry.distanceM ? ` · ${formatMiles(entry.distanceM)}` : ''}
                   {entry.paceSecPerMile ? ` · ${formatPace(entry.paceSecPerMile)}` : ''}
                   {entry.avgHr ? ` · ${entry.avgHr}${entry.maxHr ? `/${entry.maxHr}` : ''} bpm` : ''}
@@ -86,7 +86,8 @@ export function HistoryScreen() {
         ))}
         {cells.map((date, index) =>
           date ? (
-            <button key={date} type="button" className={`cal-day ${statusOf(date)} ${date === today ? 'is-today' : ''}`} onClick={() => open({ name: 'session', date })}>
+            <button key={date} type="button" className={`cal-day ${statusOf(date)} ${date === today ? 'is-today' : ''}`} aria-label={formatDay(date)} title={formatDay(date)} onClick={() => open({ name: 'session', date })}>
+              <span className="cal-mini">{formatWeekday(date)}</span>
               {Number(date.slice(8))}
             </button>
           ) : (

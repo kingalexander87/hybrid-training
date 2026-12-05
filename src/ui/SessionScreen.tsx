@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { formatLong } from '../domain/dates';
+import { formatDay } from '../domain/dates';
 import { equipmentFits, MOVEMENTS } from '../domain/library';
 import { equipmentForDate } from '../domain/profiles';
 import { lastForIndex, lastLift } from '../domain/overload';
@@ -73,7 +73,7 @@ export function SessionScreen({ date, showBack = true }: { date: string; showBac
           <span />
         )}
         <p className="kicker">
-          {formatLong(date)} · {elapsed}
+          {formatDay(date)} · {elapsed}
         </p>
       </header>
       <h1>{session.title}</h1>

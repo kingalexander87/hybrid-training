@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { daysOutLabel, diffDays, mondayOf, todayISO } from '../domain/dates';
+import { daysOutLabel, diffDays, formatDay, mondayOf, todayISO } from '../domain/dates';
 import { phaseFromMonday } from '../domain/plan';
 import { EVENT_LABEL, PHASE_LABEL, type EventType, type TrainingEvent } from '../domain/types';
 import { uid } from '../domain/ids';
@@ -42,7 +42,7 @@ export function EventsScreen() {
             <article key={event.id} className="card">
               <h2>{event.name}</h2>
               <p className="muted">
-                {EVENT_LABEL[event.type]} · {event.date} · {daysOutLabel(days)}
+                {EVENT_LABEL[event.type]} · {formatDay(event.date)} · {daysOutLabel(days)}
               </p>
               <p>{PHASE_LABEL[phase]}</p>
               {event.notes ? <p>{event.notes}</p> : null}

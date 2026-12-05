@@ -147,9 +147,13 @@ export function SettingsScreen() {
       <section className="card">
         <h2>Appearance</h2>
         <div className="chips">
-          {(['system', 'dark', 'light'] as const).map((theme) => (
+          {([
+            ['light', 'Light'],
+            ['dark', 'Dark'],
+            ['system', 'System'],
+          ] as const).map(([theme, label]) => (
             <button key={theme} type="button" className={snapshot.settings.theme === theme ? 'chip on' : 'chip'} onClick={() => update((state) => withTheme(state, theme))}>
-              {theme}
+              {label}
             </button>
           ))}
         </div>

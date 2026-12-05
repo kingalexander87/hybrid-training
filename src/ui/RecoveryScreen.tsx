@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { formatShort, todayISO } from '../domain/dates';
+import { formatDay, todayISO } from '../domain/dates';
 import { DURATION_CHIPS, FOCUS_CHIPS, mobilityFor } from '../domain/recovery';
 import { uid } from '../domain/ids';
 import { planFor, sessionOn } from '../state/sessions';
@@ -141,7 +141,7 @@ export function RecoveryScreen() {
             <span>
               <strong>{log.toolName}</strong>
               <small>
-                {formatShort(log.date)} · {log.durationMin} min · {log.focus}
+                {formatDay(log.date)} · {log.durationMin} min · {log.focus}
               </small>
             </span>
             <button type="button" className="btn ghost" aria-label="Delete recovery log" onClick={() => update((state) => deleteRecoveryLog(state, log.id))}>
