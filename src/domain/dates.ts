@@ -69,6 +69,18 @@ export function nowTime(now = new Date()): string {
   return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 }
 
+/** `17:51` -> `5:51 PM`, matching the food log clock. */
+export function formatClock(time: string): string {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(time.trim());
+  if (!match) return time;
+  const hour24 = Number(match[1]);
+  const minute = match[2];
+  if (hour24 > 23 || Number(minute) > 59) return time;
+  const suffix = hour24 >= 12 ? 'PM' : 'AM';
+  const hour = hour24 % 12 || 12;
+  return `${hour}:${minute} ${suffix}`;
+}
+
 export function daysOutLabel(days: number): string {
   if (days < 0) {
     const n = Math.abs(days);

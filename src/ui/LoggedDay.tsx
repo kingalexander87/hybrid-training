@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { addDays, formatDay, mondayOf, nowTime } from '../domain/dates';
+import { addDays, formatClock, formatDay, mondayOf, nowTime } from '../domain/dates';
 import type { LoggedSession, SessionRecord } from '../domain/types';
 import { addLoggedSession, movePlannedWorkout, removeLoggedSession } from '../state/updates';
 import { useStore } from '../state/Store';
@@ -52,7 +52,7 @@ export function LoggedDay({ date, planTitle, session }: { date: string; planTitl
             <span>
               <strong>{item.title}</strong>
               <small>
-                {item.time}
+                {formatClock(item.time)}
                 {item.durationMin ? ` · ${item.durationMin} min` : ''}
               </small>
             </span>

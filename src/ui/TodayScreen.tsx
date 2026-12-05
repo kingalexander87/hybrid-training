@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { formatDay, todayISO } from '../domain/dates';
 import { daysOutLabel } from '../domain/plan';
 import { PHASE_LABEL } from '../domain/types';
@@ -14,6 +15,7 @@ import { LoggedDay } from './LoggedDay';
 
 export function TodayScreen({ selectedDate }: { selectedDate?: string }) {
   const { snapshot, open, update } = useStore();
+  const [showPlan, setShowPlan] = useState(false);
   const { activeId, setActiveId } = useEditorFocus();
   const today = todayISO();
   const focus = selectedDate ?? today;
@@ -22,6 +24,7 @@ export function TodayScreen({ selectedDate }: { selectedDate?: string }) {
   const locked = Boolean(saved && (saved.dirty || saved.completed || saved.restedInstead));
   const logged = saved?.loggedSessions ?? [];
   const skipped = saved?.planOutcome === 'skipped';
+  const planQuiet = skipped && logged.length > 0;
   const title = skipped && logged.length > 0 ? logged.map((item) => item.title).join(' + ') : locked && saved ? saved.title : plan.title;
   const summary = locked && saved ? saved.summary : plan.summary;
   const guidance = locked && saved ? saved.guidance : plan.guidance;
@@ -87,10 +90,16 @@ export function TodayScreen({ selectedDate }: { selectedDate?: string }) {
             I trained anyway
           </button>
         </div>
+      ) : planQuiet ? (
+        <div className="actions">
+          <button type="button" className="btn text" aria-expanded={showPlan} onClick={() => setShowPlan((openPlan) => !openPlan)}>
+            {showPlan ? 'Hide skipped plan' : 'View skipped plan'}
+          </button>
+        </div>
       ) : (
         <div className="actions">
           <button type="button" className="btn primary" onClick={() => open({ name: 'session', date: focus })}>
-            {done ? 'Review session' : skipped ? 'Open planned workout' : rested ? 'Open day' : saved?.dirty ? 'Resume' : 'Start session'}
+            {done ? 'Review session' : rested ? 'Open day' : saved?.dirty ? 'Resume' : 'Start session'}
           </button>
           {plan.optionalRest && !done && !rested ? (
             <button type="button" className="btn ghost" onClick={() => update((current) => markRest(current, focus))}>
@@ -99,7 +108,7 @@ export function TodayScreen({ selectedDate }: { selectedDate?: string }) {
           ) : null}
         </div>
       )}
-      {!rested && exercises.length > 0 ? (
+      {(!planQuiet || showPlan) && !rested && exercises.length > 0 ? (
         <ol className="preview">
           {exercises.map((exercise) => (
             <li key={exercise.id}>
@@ -117,6 +126,11 @@ export function TodayScreen({ selectedDate }: { selectedDate?: string }) {
             </li>
           ))}
         </ol>
+      ) : null}
+      {planQuiet && showPlan ? (
+        <button type="button" className="btn ghost" onClick={() => open({ name: 'session', date: focus })}>
+          Open planned workout
+        </button>
       ) : null}
       <LoggedDay date={focus} planTitle={plan.title} session={saved} />
       <QuickLog date={focus} />
