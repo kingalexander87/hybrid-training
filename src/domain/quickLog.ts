@@ -31,9 +31,21 @@ export interface ParsedCardio {
 }
 
 export type QuickParse =
-  | { kind: 'food'; meal: MealSlot; items: ParsedFoodItem[]; text: string }
+  | { kind: 'food'; meal: MealSlot; items: ParsedFoodItem[]; text: string; time: string | null }
   | { kind: 'workout'; title: string; lifts: ParsedLift[]; cardio: ParsedCardio | null; text: string }
   | { kind: 'empty' };
+
+const CLASS_TYPES: [RegExp, string][] = [
+  [/body\s*pump|bodypump/i, 'Body Pump'],
+  [/body\s*combat|bodycombat/i, 'Body Combat'],
+  [/\brpm\b/i, 'RPM'],
+  [/\bhyrox\b/i, 'HYROX'],
+  [/\bhiit\b/i, 'HIIT'],
+  [/\byoga\b/i, 'Yoga'],
+  [/\bpilates\b/i, 'Pilates'],
+  [/\bspin\b/i, 'Spin'],
+  [/\bbarre\b/i, 'Barre'],
+];
 
 const MILE = 1609.344;
 const OZ_PER_G = 1 / 28.3495;
@@ -74,6 +86,7 @@ function catalogWithCustom(custom: CustomFood[]): CatalogFood[] {
 
 function looksLikeWorkout(text: string): boolean {
   if (/\d\s*x\s*\d/i.test(text)) return true;
+  if (CLASS_TYPES.some(([pattern]) => pattern.test(text)) && !/\b(i had|i ate|for lunch|for dinner|for breakfast)\b/i.test(text)) return true;
   if (/\bclass\b/i.test(text) && !/\b(i had|i ate|for lunch|for dinner|for breakfast)\b/i.test(text)) return true;
   const cardio = /\b(ran|run|running|jog|jogged|walked|walk|biked|bike|biking|cycled|cycle|rode|ride|rowed|row|swam|swim|skiing|skied|elliptical|hiked|hike)\b/i;
   const amount = /\d(?:\.\d+)?\s*(miles|mile|mi|km|kilometers|min|mins|minutes|hr|hrs|hours)\b/i;
@@ -160,9 +173,14 @@ function cardioKind(text: string): { type: string; name: string } | null {
 }
 
 function parseClass(text: string): ParsedCardio | null {
+  const minutes = durationMinutes(text);
+  for (const [pattern, name] of CLASS_TYPES) {
+    if (pattern.test(text)) {
+      return { activityType: 'class', name: `${name} class`, durationSec: Math.round((minutes ?? 0) * 60), distanceM: null };
+    }
+  }
   const named = text.match(/([a-z0-9][a-z0-9+&' .-]*?)\s+class\b/i);
   if (!named && !/\bclass\b/i.test(text)) return null;
-  const minutes = durationMinutes(text);
   const name = titleName((named?.[1] ?? 'Workout').trim());
   return { activityType: 'class', name: `${name} class`, durationSec: Math.round((minutes ?? 0) * 60), distanceM: null };
 }
@@ -174,17 +192,74 @@ function durationMinutes(text: string): number | null {
   return /hour|hr/i.test(match[2] ?? '') ? value * 60 : value;
 }
 
-function parseFood(text: string, foods: CatalogFood[], now: Date): { meal: MealSlot; items: ParsedFoodItem[] } {
-  const { meal, body } = detectMeal(text, now);
-  const clauses = splitClauses(body, foods);
+function parseFood(text: string, foods: CatalogFood[], now: Date): { meal: MealSlot; items: ParsedFoodItem[]; time: string | null } {
+  const spoken = stripFillers(text);
+  const clock = extractClock(spoken);
+  const { meal: namedMeal, body } = detectMeal(clock.text, now);
+  const meal = namedMeal ?? clock.meal ?? mealFromHour(now.getHours());
+  const clauses = splitClauses(body, foods).filter((clause) => !isClockClause(clause));
   const items = clauses.map((clause) => matchClause(clause, foods)).filter((item): item is ParsedFoodItem => item != null);
   if (items.length === 0) {
-    items.push(unknownItem(body || text));
+    items.push(unknownItem(body || spoken));
   }
-  return { meal, items };
+  return { meal, items, time: clock.time };
 }
 
-function detectMeal(text: string, now: Date): { meal: MealSlot; body: string } {
+function stripFillers(text: string): string {
+  return text
+    .replace(/\b(um+|uh+|er+|hmm+|i think|you know|kind of|kinda)\b/gi, ' ')
+    .replace(/\blike\b/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function extractClock(text: string): { text: string; meal: MealSlot | null; time: string | null } {
+  let meal: MealSlot | null = null;
+  let time: string | null = null;
+  let next = text;
+  const phrases: [RegExp, MealSlot, string][] = [
+    [/\bthis morning\b/i, 'breakfast', '08:00'],
+    [/\bthis afternoon\b/i, 'lunch', '14:00'],
+    [/\bthis evening\b/i, 'dinner', '18:30'],
+    [/\bat noon\b/i, 'lunch', '12:00'],
+    [/\bat midnight\b/i, 'dinner', '00:00'],
+    [/\bat night\b/i, 'dinner', '20:00'],
+  ];
+  for (const [pattern, slot, clock] of phrases) {
+    if (pattern.test(next)) {
+      next = next.replace(pattern, ' ');
+      meal = slot;
+      time = clock;
+    }
+  }
+  const match = next.match(/\b(?:at\s+)(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b|\b(\d{1,2}):(\d{2})\s*(am|pm)?\b|\b(\d{1,2})\s*(am|pm)\b/i);
+  if (match) {
+    const hour = Number(match[1] ?? match[4] ?? match[7]);
+    const minute = Number(match[2] ?? match[5] ?? 0);
+    const ampm = match[3] ?? match[6] ?? match[8];
+    if (hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59) {
+      time = to24(hour, minute, ampm);
+      meal = mealFromHour(Number(time.slice(0, 2)));
+      next = next.replace(match[0], ' ');
+    }
+  }
+  return { text: next.replace(/\s+/g, ' ').trim(), meal, time };
+}
+
+function isClockClause(clause: string): boolean {
+  return /^(at\s+)?\d{1,2}(:\d{2})?\s*(am|pm)?$/i.test(clause.trim());
+}
+
+function to24(hour: number, minute: number, ampm?: string): string {
+  let h = hour;
+  const mark = ampm?.toLowerCase();
+  if (mark === 'pm' && h < 12) h += 12;
+  if (mark === 'am' && h === 12) h = 0;
+  if (!mark && h > 23) h = h % 24;
+  return `${String(h).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+}
+
+function detectMeal(text: string, now: Date): { meal: MealSlot | null; body: string } {
   let body = text.replace(/^(i had|i ate|i've had|just had|just ate|had|ate)\s+/i, '');
   const phrase = body.match(/\bfor\s+(breakfast|lunch|dinner|a snack|snack)\b/i);
   if (phrase) {
@@ -196,7 +271,7 @@ function detectMeal(text: string, now: Date): { meal: MealSlot; body: string } {
     body = body.replace(standalone[0], ' ').replace(/\s+/g, ' ').trim();
     return { meal: mealFromWord(standalone[1] ?? '', now), body };
   }
-  return { meal: mealFromHour(now.getHours()), body };
+  return { meal: null, body };
 }
 
 function mealFromWord(word: string, now: Date): MealSlot {
@@ -349,6 +424,11 @@ function editDistance(a: string, b: string): number {
 
 function parseQuantity(clause: string): { count: number; unit: ServingUnit | null; food: string } {
   let rest = clause.trim();
+  const slice = rest.match(/^(a|an|\d+)\s+slices?\s+of\s+(.*)$/i);
+  if (slice) {
+    const count = /^(a|an)$/i.test(slice[1] ?? '') ? 1 : parseNum(slice[1] ?? '1');
+    return { count, unit: 'slice', food: cleanFood(slice[2] ?? '') };
+  }
   const words: [RegExp, number][] = [
     [/^(a couple of|a couple|couple of)\s+/i, 2],
     [/^(a few|few)\s+/i, 3],

@@ -3,6 +3,7 @@ import { addDays, formatDay, mondayOf, todayISO } from '../domain/dates';
 import { shortFocus } from '../domain/plan';
 import { makeWeekDefault, orderForWeek, swapTrainingDays } from '../domain/weekOrder';
 import { planFor, sessionOn } from '../state/sessions';
+import { actualFocus } from './LoggedDay';
 import { useStore } from '../state/Store';
 import { Sheet } from './ui';
 
@@ -67,14 +68,15 @@ export function WeekStrip({ focus, onOpen }: { focus: string; onOpen: (date: str
         {week.map((day) => {
           const item = planFor(snapshot, day);
           const session = sessionOn(snapshot, day);
-          const complete = Boolean(session?.completed && !session.restedInstead);
+          const label = actualFocus(shortFocus(item), session);
+          const complete = Boolean((session?.completed && !session.restedInstead) || (session?.loggedSessions?.length ?? 0) > 0);
           return (
             <li key={day}>
               <button
                 type="button"
                 data-day={day}
                 className={['week-day', day === todayIso ? 'is-today' : '', day === focus ? 'is-selected' : '', drag?.date === day ? 'is-dragging' : '', drag?.over === day ? 'is-drop' : ''].filter(Boolean).join(' ')}
-                aria-label={`${formatDay(day)}, ${shortFocus(item)}${complete ? ', done' : ''}. Long press to move.`}
+                aria-label={`${formatDay(day)}, ${label}${complete ? ', done' : ''}. Long press to move.`}
                 onContextMenu={(event) => event.preventDefault()}
                 onClick={() => {
                   if (moved.current) {
@@ -131,7 +133,7 @@ export function WeekStrip({ focus, onOpen }: { focus: string; onOpen: (date: str
                 }}
               >
                 <span className="dow">{formatDay(day)}</span>
-                <span className="focus">{shortFocus(item)}</span>
+                <span className="focus">{label}</span>
                 {complete ? <span className="dot" aria-label="Done" /> : null}
               </button>
             </li>

@@ -133,6 +133,7 @@ function FoodCard({ draft, onChange }: { draft: Extract<QuickParse, { kind: 'foo
   const meal = draft.meal === 'snack-am' ? 'snack-pm' : draft.meal;
   return (
     <>
+      {draft.time ? <p className="note">At {draft.time}</p> : null}
       <div className="chips" aria-label="Meal">
         {MEALS.map((item) => (
           <button key={item.id} type="button" className={meal === item.id ? 'chip on' : 'chip'} onClick={() => onChange({ ...draft, meal: item.id })}>

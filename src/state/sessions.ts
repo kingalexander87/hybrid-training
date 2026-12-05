@@ -84,6 +84,8 @@ export function sessionFromPlan(plan: DayPlan): SessionRecord {
     planKey: plan.planKey,
     phase: plan.phase,
     eventId: plan.eventId,
+    loggedSessions: [],
+    planOutcome: 'open',
   };
 }
 
@@ -126,7 +128,7 @@ export function prefillFromHistory(session: SessionRecord, sessions: SessionReco
 export function ensureSession(snapshot: AppSnapshot, date: string): { snapshot: AppSnapshot; session: SessionRecord } {
   const plan = planFor(snapshot, date);
   const existing = sessionOn(snapshot, date);
-  if (existing && (existing.dirty || existing.completed || existing.restedInstead)) {
+  if (existing && (existing.dirty || existing.completed || existing.restedInstead || (existing.loggedSessions?.length ?? 0) > 0 || existing.planOutcome === 'skipped')) {
     if (!snapshot.settings.liftLogging) return { snapshot, session: existing };
     const filled = prefillFromHistory(existing, snapshot.sessions);
     if (filled === existing) return { snapshot, session: existing };
@@ -139,6 +141,9 @@ export function ensureSession(snapshot: AppSnapshot, date: string): { snapshot: 
     return { snapshot: upsertSession(snapshot, filled), session: filled };
   }
   let created = sessionFromPlan(plan);
+  if (existing) {
+    created = { ...created, loggedSessions: existing.loggedSessions ?? [], planOutcome: existing.planOutcome ?? 'open' };
+  }
   if (snapshot.settings.liftLogging) created = prefillFromHistory(created, snapshot.sessions);
   return { snapshot: upsertSession(snapshot, created), session: created };
 }

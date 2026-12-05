@@ -152,7 +152,10 @@ export function NutritionScreen() {
               </label>
               <span>
                 <strong>{entry.name}</strong>
-                <small>{entry.proteinG} g</small>
+                <small>
+                  {mealName(entry.mealSlot)}
+                  {entry.proteinG} g
+                </small>
               </span>
               <button type="button" className="btn ghost" aria-label={`Delete ${entry.name}`} onClick={() => update((state) => deleteFood(state, entry.id))}>
                 ✕
@@ -249,6 +252,14 @@ export function NutritionScreen() {
       </div>
     </div>
   );
+}
+
+function mealName(slot?: string): string {
+  if (slot === 'breakfast') return 'Breakfast · ';
+  if (slot === 'lunch') return 'Lunch · ';
+  if (slot === 'dinner') return 'Dinner · ';
+  if (slot === 'snack-am' || slot === 'snack-pm') return 'Snack · ';
+  return '';
 }
 
 function Check({ label, checked, onChange }: { label: string; checked: boolean; onChange: (value: boolean) => void }) {

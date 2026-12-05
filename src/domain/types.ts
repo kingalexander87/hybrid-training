@@ -168,6 +168,18 @@ export interface SessionExercise {
   sets: SetLog[];
 }
 
+export type PlanOutcome = 'open' | 'done' | 'skipped';
+
+/** Something Alex actually did, separate from the planned session. A day can have several. */
+export interface LoggedSession {
+  id: string;
+  title: string;
+  kind: 'class' | 'gym' | 'cardio' | 'strength';
+  time: string;
+  durationMin: number | null;
+  note: string;
+}
+
 export interface SessionRecord {
   id: string;
   date: string;
@@ -188,6 +200,9 @@ export interface SessionRecord {
   planKey: string;
   phase: Phase | null;
   eventId: string | null;
+  /** What he actually did. The title above stays the plan. */
+  loggedSessions?: LoggedSession[];
+  planOutcome?: PlanOutcome;
 }
 
 export interface WeighIn {

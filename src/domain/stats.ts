@@ -43,11 +43,12 @@ export function dayStatus(args: {
   today: string;
   trackingStart: string | null;
   plan: { rest: boolean; optionalRest: boolean };
-  session?: { completed: boolean; restedInstead: boolean; dirty?: boolean } | null;
+  session?: { completed: boolean; restedInstead: boolean; dirty?: boolean; loggedSessions?: unknown[] } | null;
 }): DayMark {
   const { date, today, trackingStart, plan, session } = args;
   if (date > today) return 'future';
   if (!trackingStart || date < trackingStart) return date === today ? statusForToday(plan, session) : 'before';
+  if ((session?.loggedSessions?.length ?? 0) > 0) return 'done';
   if (session?.completed && !session.restedInstead) return 'done';
   if (session?.restedInstead || plan.rest || plan.optionalRest) return 'rest';
   if (date === today) return 'pending';
@@ -57,8 +58,9 @@ export function dayStatus(args: {
 
 function statusForToday(
   plan: { rest: boolean; optionalRest: boolean },
-  session?: { completed: boolean; restedInstead: boolean } | null,
+  session?: { completed: boolean; restedInstead: boolean; loggedSessions?: unknown[] } | null,
 ): DayMark {
+  if ((session?.loggedSessions?.length ?? 0) > 0) return 'done';
   if (session?.completed && !session.restedInstead) return 'done';
   if (session?.restedInstead || plan.rest || plan.optionalRest) return 'rest';
   return 'pending';
