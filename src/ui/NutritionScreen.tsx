@@ -7,6 +7,7 @@ import { addFood, addQuickFood, applyNutritionImport, deleteFood, deleteQuickFoo
 import { useStore } from '../state/Store';
 import { nowTime } from '../domain/dates';
 import { ProteinGauge } from './ProteinGauge';
+import { QuickLog } from './QuickLog';
 
 const SCHEMA = `{
   "proteinTargetG": 125,
@@ -58,6 +59,7 @@ export function NutritionScreen() {
         </button>
       </div>
       <ProteinGauge grams={total} target={target} />
+      <QuickLog date={date} placement="dock" />
       <label className="field inline">
         <span>Daily protein target</span>
         <Numberish value={target} onChange={(value) => update((state) => setProteinTarget(state, value))} />

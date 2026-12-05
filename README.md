@@ -89,7 +89,7 @@ A full starter file is `examples/nutrition.json`. The same shape is shown in the
 
 `src/data/nutritionSource.ts` defines `NutritionSource` for a future remote `nutrition.json` URL. It returns null. Paste-import is the path that works now.
 
-Backup shape (`schemaVersion: 1`): `profile`, `settings` (including `liftLogging`, `theme`, `equipment`, `activeEventId`, `weekLayouts`, `defaultWeekOrder`), `customEquipment`, `nutrition`, `events`, `sessions`, `weighIns`, `foodLog`, `checks`, `recoveryTools`, `recoveryLogs`, `integrations`.
+Backup shape (`schemaVersion: 1`): `profile`, `settings` (including `liftLogging`, `theme`, `equipment`, `activeEventId`, `weekLayouts`, `defaultWeekOrder`), `customEquipment`, `customFoods`, `nutrition`, `events`, `sessions`, `weighIns`, `foodLog`, `checks`, `recoveryTools`, `recoveryLogs`, `integrations`.
 
 ## Equipment profiles
 

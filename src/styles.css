@@ -463,6 +463,73 @@ textarea { min-height: 96px; resize: vertical; }
   z-index: 4;
   box-sizing: border-box;
 }
+.quick-dock {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(100%, var(--shell));
+  bottom: calc(64px + env(safe-area-inset-bottom));
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 12px 8px;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+.quick-inline { display: flex; flex-direction: column; gap: 8px; }
+.quick-dock .quick-card,
+.quick-dock .quick-bar,
+.quick-dock .quick-note { pointer-events: auto; }
+.main:has(.quick-dock) { padding-bottom: calc(176px + env(safe-area-inset-bottom)); }
+.quick-bar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+}
+.quick-bar input {
+  width: auto;
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.icon-btn { min-width: 64px; padding-inline: 10px; }
+.quick-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: calc(100dvh - 150px - env(safe-area-inset-bottom));
+  padding: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+}
+.quick-card-body { overflow: auto; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.quick-items { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.quick-items li { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.quick-items small { display: block; color: var(--muted); font-size: 0.78rem; }
+.quick-items .unknown { color: var(--warn); }
+.quick-sets { display: flex; align-items: center; gap: 4px; }
+.quick-num {
+  min-height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--chip);
+  color: var(--ink);
+  padding: 4px 8px;
+  font-weight: 650;
+}
+.quick-num small { display: inline; font-weight: 500; color: var(--muted); margin-left: 2px; }
+.quick-num-input { width: 72px; min-height: 36px; padding: 4px 8px; }
+.quick-total { margin: 0; }
 .file-btn {
   display: flex;
   align-items: center;

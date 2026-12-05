@@ -11,6 +11,7 @@ import { prescription } from './format';
 import { useEditorFocus } from './editorFocus';
 import { ProteinGauge } from './ProteinGauge';
 import { WeekStrip } from './WeekStrip';
+import { QuickLog } from './QuickLog';
 
 export function TodayScreen({ selectedDate }: { selectedDate?: string }) {
   const { snapshot, open, update } = useStore();
@@ -115,6 +116,7 @@ export function TodayScreen({ selectedDate }: { selectedDate?: string }) {
         </ol>
       ) : null}
       <WeekStrip focus={focus} onOpen={(day) => open({ name: 'session', date: day })} />
+      <QuickLog date={focus} placement="dock" />
     </div>
   );
 }
