@@ -1,0 +1,75 @@
+export function todayISO(now = new Date()): string {
+  return formatISO(now);
+}
+
+export function formatISO(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function parseISO(iso: string): Date {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y, (m ?? 1) - 1, d ?? 1);
+}
+
+export function addDays(iso: string, days: number): string {
+  const date = parseISO(iso);
+  date.setDate(date.getDate() + days);
+  return formatISO(date);
+}
+
+export function diffDays(from: string, to: string): number {
+  const a = parseISO(from).getTime();
+  const b = parseISO(to).getTime();
+  return Math.round((b - a) / 86_400_000);
+}
+
+/** Monday of the week that contains `iso`. Weeks start Monday. */
+export function mondayOf(iso: string): string {
+  const day = parseISO(iso).getDay();
+  const delta = day === 0 ? -6 : 1 - day;
+  return addDays(iso, delta);
+}
+
+export function weekdayIndex(iso: string): number {
+  return parseISO(iso).getDay();
+}
+
+export function formatLong(iso: string): string {
+  return parseISO(iso).toLocaleDateString(undefined, {
+    weekday: 'long',
+    month: 'short',
+    day: 'numeric',
+  });
+}
+
+export function formatShort(iso: string): string {
+  return parseISO(iso).toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+  });
+}
+
+export function formatWeekday(iso: string): string {
+  return parseISO(iso).toLocaleDateString(undefined, { weekday: 'short' });
+}
+
+export function formatMonth(iso: string): string {
+  return parseISO(iso).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+}
+
+export function nowTime(now = new Date()): string {
+  return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+}
+
+export function daysOutLabel(days: number): string {
+  if (days < 0) {
+    const n = Math.abs(days);
+    return n === 1 ? '1 day ago' : `${n} days ago`;
+  }
+  if (days === 0) return 'today';
+  if (days === 1) return 'tomorrow';
+  return `${days} days out`;
+}
