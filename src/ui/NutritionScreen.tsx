@@ -166,8 +166,10 @@ export function NutritionScreen() {
         <ul className="windows">
           {snapshot.nutrition.mealWindows.map((window) => (
             <li key={window.id}>
-              <strong>{window.label}</strong>
-              <span className="muted">{window.time}</span>
+              <div className="window-head">
+                <strong>{window.label}</strong>
+                <span className="muted">{window.time}</span>
+              </div>
               <p>{window.guidance}</p>
             </li>
           ))}

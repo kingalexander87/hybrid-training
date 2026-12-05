@@ -365,6 +365,8 @@ textarea { min-height: 96px; resize: vertical; }
   text-align: center;
 }
 .windows { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.window-head { display: flex; flex-wrap: wrap; gap: 0.35em 0.6em; align-items: baseline; }
+.window-head .muted { font-size: 0.95rem; font-weight: 450; }
 .rules li { margin: 4px 0; }
 .schema {
   overflow: auto;
