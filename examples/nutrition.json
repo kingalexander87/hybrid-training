@@ -1,0 +1,145 @@
+{
+  "proteinTargetG": 125,
+  "mealWindows": [
+    {
+      "id": "breakfast",
+      "label": "Breakfast",
+      "time": "Around 9:00",
+      "guidance": "Protein first. A smoothie, the egg sandwich, or protein oatmeal all fit."
+    },
+    {
+      "id": "snack-am",
+      "label": "Snack",
+      "time": "11:30–12:00",
+      "guidance": "Protein here too. Jerky, a bar, cheese and crackers, or nuts and fruit."
+    },
+    {
+      "id": "lunch",
+      "label": "Lunch",
+      "time": "1:30–2:30",
+      "guidance": "Rice capped at 1 cup. Add extra vegetables. A beef or turkey rice bowl fits."
+    },
+    {
+      "id": "snack-pm",
+      "label": "Snack",
+      "time": "3:00–4:00",
+      "guidance": "Bridge to dinner with protein. Keep it simple."
+    },
+    {
+      "id": "dinner",
+      "label": "Dinner",
+      "time": "Evening, then stop",
+      "guidance": "Built around protein and vegetables, with a moderate starch. Stop eating early."
+    }
+  ],
+  "quickFoods": [
+    {
+      "id": "smoothie",
+      "name": "Smoothie",
+      "proteinG": 45,
+      "detail": "Greek yogurt, berries, spinach, whey, milk",
+      "group": "meal"
+    },
+    {
+      "id": "egg-sandwich",
+      "name": "2-egg sandwich",
+      "proteinG": 30,
+      "detail": "Canadian bacon and cheese on a thin English muffin",
+      "group": "meal"
+    },
+    {
+      "id": "protein-oatmeal",
+      "name": "Protein oatmeal",
+      "proteinG": 35,
+      "detail": "Berries and Canadian bacon",
+      "group": "meal"
+    },
+    {
+      "id": "rice-bowl",
+      "name": "Beef or turkey rice bowl",
+      "proteinG": 40,
+      "detail": "Ground beef or turkey, rice, vegetables",
+      "group": "meal"
+    },
+    {
+      "id": "coffee",
+      "name": "32 oz coffee",
+      "proteinG": 0,
+      "detail": "10 g creatine and creamer",
+      "group": "drink"
+    },
+    {
+      "id": "apple-butter",
+      "name": "Apple and almond butter",
+      "proteinG": 4,
+      "detail": "Snack",
+      "group": "snack"
+    },
+    {
+      "id": "jerky",
+      "name": "Beef jerky",
+      "proteinG": 10,
+      "detail": "Snack",
+      "group": "snack"
+    },
+    {
+      "id": "cheese-crackers",
+      "name": "String cheese and whole grain crackers",
+      "proteinG": 8,
+      "detail": "Snack",
+      "group": "snack"
+    },
+    {
+      "id": "bar",
+      "name": "Perfect Bar or RxBar",
+      "proteinG": 12,
+      "detail": "Snack",
+      "group": "snack"
+    },
+    {
+      "id": "hummus",
+      "name": "Hummus and veggies",
+      "proteinG": 4,
+      "detail": "Snack",
+      "group": "snack"
+    },
+    {
+      "id": "avocado",
+      "name": "Half an avocado",
+      "proteinG": 2,
+      "detail": "Snack",
+      "group": "snack"
+    },
+    {
+      "id": "nuts-fruit",
+      "name": "Nuts and fruit",
+      "proteinG": 7,
+      "detail": "Snack",
+      "group": "snack"
+    }
+  ],
+  "rules": {
+    "good": [
+      "Fat, fiber, and protein together",
+      "Low GI",
+      "Whole foods",
+      "Grass-fed, hormone-free meat",
+      "Organic produce when you can",
+      "Marinara over cream sauce",
+      "Corn tortillas",
+      "Sourdough or lettuce wraps",
+      "Half the burger bun"
+    ],
+    "limit": [
+      "Processed foods: frozen meals, boxed and bagged snacks, store cookies, cereal",
+      "Processed meats: deli meat, sausage, bacon, brats",
+      "Fried food and fries",
+      "Big bread and pasta portions",
+      "Late-night eating"
+    ],
+    "notes": [
+      "Treats are fine in moderation, just not late at night.",
+      "No special workout fueling unless an event is active."
+    ]
+  }
+}

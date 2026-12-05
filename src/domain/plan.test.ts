@@ -1,0 +1,188 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { addDays } from './dates';
+import { DEFAULT_EQUIPMENT } from './library';
+import { mergeNutrition, defaultNutrition } from './nutrition';
+import { overloadCue } from './overload';
+import { buildDayPlan, buildWeek, phaseFromMonday, strengthDayCount } from './plan';
+import { dayStatus, sevenDayAverages, streakEnding } from './stats';
+import type { EventType, Phase, TrainingEvent } from './types';
+import { parseSnapshot, seedSnapshot } from '../data/snapshot';
+import { ensureSession, mapSession } from '../state/sessions';
+
+const gear = [...DEFAULT_EQUIPMENT];
+
+function eventFor(phase: Phase, type: EventType): TrainingEvent {
+  const monday = '2026-12-07';
+  const offset: Record<Phase, number> = { race: 5, taper: 14, specific: 40, build: 80, base: 140, after: -3 };
+  return { id: 'event-1', name: 'Test event', type, date: addDays(monday, offset[phase]), notes: '' };
+}
+
+describe('default week', () => {
+  it('matches the hybrid template', () => {
+    const monday = buildDayPlan({ date: '2026-12-07', equipment: gear, event: null });
+    expect(monday.title).toBe('Push + abs');
+    expect(monday.exercises.map((exercise) => exercise.name)).toEqual([
+      'Dumbbell bench press',
+      'Incline dumbbell press',
+      'Seated dumbbell shoulder press',
+      'Lateral raises',
+      'Triceps extensions',
+      'Leg raises',
+      'Bike intervals',
+    ]);
+    expect(buildDayPlan({ date: '2026-12-08', equipment: gear, event: null }).title).toBe('Legs');
+    const wednesday = buildDayPlan({ date: '2026-12-09', equipment: gear, event: null });
+    expect(wednesday.summary).toMatch(/BodyPump or GRIT/);
+    expect(wednesday.summary).toMatch(/bike/i);
+    expect(buildDayPlan({ date: '2026-12-10', equipment: gear, event: null }).title).toBe('Pull + abs');
+    const friday = buildDayPlan({ date: '2026-12-11', equipment: gear, event: null });
+    expect(friday.focus).toBe('hybrid');
+    expect(friday.rounds).toBe(5);
+    expect(friday.exercises.map((exercise) => exercise.name)).toContain('Dumbbell thrusters');
+    const saturday = buildDayPlan({ date: '2026-12-12', equipment: gear, event: null });
+    expect(saturday.title).toBe('Long easy run');
+    expect(saturday.exercises[0]?.repLabel).toBe('45–60 min');
+    const sunday = buildDayPlan({ date: '2026-12-13', equipment: gear, event: null });
+    expect(sunday.optionalRest).toBe(true);
+  });
+
+  it('keeps two or three strength days in every phase', () => {
+    const types: EventType[] = ['hyrox', 'running', 'triathlon', 'other'];
+    const phases: Phase[] = ['base', 'build', 'specific', 'taper', 'race'];
+    for (const type of types) {
+      for (const phase of phases) {
+        const event = eventFor(phase, type);
+        const week = buildWeek('2026-12-07', gear, event);
+        expect(week[0]?.phase, `${type} ${phase}`).toBe(phase);
+        expect(strengthDayCount(week), `${type} ${phase}`).toBeGreaterThanOrEqual(2);
+        expect(strengthDayCount(week), `${type} ${phase}`).toBeLessThanOrEqual(4);
+      }
+    }
+  });
+});
+
+describe('equipment swaps', () => {
+  it('replaces the leg press when that machine is missing', () => {
+    const tuesday = buildDayPlan({ date: '2026-12-08', equipment: ['dumbbells', 'bench', 'bike'], event: null });
+    expect(tuesday.exercises[0]?.name).toBe('Goblet squat');
+    expect(tuesday.exercises[0]?.swappedFrom).toBe('Leg press');
+  });
+
+  it('uses a floor press when the bench is missing and push-ups when the bells are missing', () => {
+    const noBench = buildDayPlan({ date: '2026-12-07', equipment: ['dumbbells', 'leg-press', 'bike'], event: null });
+    expect(noBench.exercises[0]?.name).toBe('Dumbbell floor press');
+    const noBells = buildDayPlan({ date: '2026-12-07', equipment: ['leg-press', 'bike'], event: null });
+    expect(noBells.exercises[0]?.name).toBe('Push-ups');
+  });
+
+  it('replaces the bike finisher when there is no bike', () => {
+    const monday = buildDayPlan({ date: '2026-12-07', equipment: ['dumbbells', 'bench', 'leg-press'], event: null });
+    expect(monday.exercises.at(-1)?.name).toBe('Brisk walk or stair step-ups');
+  });
+});
+
+describe('phases', () => {
+  const monday = '2026-12-07';
+  it('uses the documented day boundaries', () => {
+    expect(phaseFromMonday(monday, addDays(monday, 6))).toBe('race');
+    expect(phaseFromMonday(monday, addDays(monday, 7))).toBe('taper');
+    expect(phaseFromMonday(monday, addDays(monday, 27))).toBe('taper');
+    expect(phaseFromMonday(monday, addDays(monday, 28))).toBe('specific');
+    expect(phaseFromMonday(monday, addDays(monday, 62))).toBe('specific');
+    expect(phaseFromMonday(monday, addDays(monday, 63))).toBe('build');
+    expect(phaseFromMonday(monday, addDays(monday, 118))).toBe('build');
+    expect(phaseFromMonday(monday, addDays(monday, 119))).toBe('base');
+    expect(phaseFromMonday(monday, addDays(monday, -1))).toBe('after');
+  });
+});
+
+describe('overload', () => {
+  const done = (reps: number, weightLb: number | null) => ({ reps, weightLb, done: true });
+  it('adds weight only after every set hits the top of the range', () => {
+    expect(overloadCue([done(12, 40), done(12, 40), done(12, 40)], 12, 5)?.cue).toMatch(/45 lb/);
+    expect(overloadCue([done(12, 40), done(12, 40), done(10, 40)], 12, 5)?.cue).toMatch(/add a rep/);
+    expect(overloadCue([{ reps: null, weightLb: 40, done: false }], 12, 5)).toBeNull();
+  });
+});
+
+describe('weight trend', () => {
+  it('averages a calendar window of 7 days', () => {
+    const points = sevenDayAverages([
+      { date: '2026-12-01', weightLb: 190 },
+      { date: '2026-12-02', weightLb: 191 },
+      { date: '2026-12-08', weightLb: 186 },
+      { date: '2026-12-08', weightLb: 182 },
+    ]);
+    expect(points[1]).toMatchObject({ date: '2026-12-02', weightLb: 191, average: 190.5 });
+    expect(points[2]?.weightLb).toBe(184);
+    expect(points[2]?.average).toBe(187.5);
+  });
+});
+
+describe('streak', () => {
+  it('counts completed sessions and skips rest without counting a miss', () => {
+    const status = (date: string) => {
+      if (date === '2026-12-07') return 'pending' as const;
+      if (date === '2026-12-06') return 'rest' as const;
+      if (date === '2026-12-05') return 'done' as const;
+      if (date === '2026-12-04') return 'done' as const;
+      return 'miss' as const;
+    };
+    expect(streakEnding('2026-12-07', status)).toBe(2);
+    expect(dayStatus({ date: '2026-12-06', today: '2026-12-07', trackingStart: '2026-12-01', plan: { rest: true, optionalRest: false } })).toBe('rest');
+    expect(dayStatus({ date: '2026-11-01', today: '2026-12-07', trackingStart: '2026-12-01', plan: { rest: false, optionalRest: false } })).toBe('before');
+  });
+});
+
+describe('nutrition import', () => {
+  it('replaces only the fields that are present', () => {
+    const result = mergeNutrition(defaultNutrition(), { proteinTargetG: 140 });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.plan.proteinTargetG).toBe(140);
+      expect(result.plan.quickFoods).toHaveLength(defaultNutrition().quickFoods.length);
+    }
+    expect(mergeNutrition(defaultNutrition(), { proteinTargetG: 900 }).ok).toBe(false);
+    expect(mergeNutrition(defaultNutrition(), []).ok).toBe(false);
+  });
+
+  it('matches the example file', () => {
+    const example = JSON.parse(readFileSync(new URL('../../examples/nutrition.json', import.meta.url), 'utf8')) as unknown;
+    const result = mergeNutrition(defaultNutrition(), example);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.plan.quickFoods.map((food) => [food.id, food.proteinG])).toEqual(
+      defaultNutrition().quickFoods.map((food) => [food.id, food.proteinG]),
+    );
+    expect(result.plan.mealWindows.map((window) => window.id)).toEqual(defaultNutrition().mealWindows.map((window) => window.id));
+  });
+});
+
+describe('sessions', () => {
+  it('rebuilds an untouched day when equipment changes and keeps a dirty one', () => {
+    let snapshot = seedSnapshot();
+    snapshot = { ...snapshot, updatedAt: '2026-01-01T00:00:00.000Z' };
+    snapshot = ensureSession(snapshot, '2026-12-08').snapshot;
+    expect(snapshot.sessions[0]?.exercises[0]?.name).toBe('Leg press');
+    snapshot = { ...snapshot, settings: { ...snapshot.settings, equipment: ['dumbbells', 'bench', 'bike'] } };
+    const regenerated = ensureSession(snapshot, '2026-12-08');
+    expect(regenerated.session.exercises[0]?.name).toBe('Goblet squat');
+    const dirty = mapSession(regenerated.snapshot, '2026-12-08', (session) => session);
+    const kept = ensureSession(
+      { ...dirty, settings: { ...dirty.settings, equipment: [...DEFAULT_EQUIPMENT] } },
+      '2026-12-08',
+    );
+    expect(kept.session.exercises[0]?.name).toBe('Goblet squat');
+  });
+});
+
+describe('backup', () => {
+  it('round-trips a snapshot', () => {
+    const snapshot = { ...seedSnapshot(), updatedAt: '2026-12-05T00:00:00.000Z' };
+    const parsed = parseSnapshot(JSON.parse(JSON.stringify(snapshot)));
+    expect(parsed?.profile.name).toBe('Alex');
+    expect(parsed?.settings.liftLogging).toBe(false);
+    expect(parsed?.nutrition.proteinTargetG).toBe(125);
+  });
+});

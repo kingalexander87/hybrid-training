@@ -1,0 +1,243 @@
+export type ThemeMode = 'system' | 'dark' | 'light';
+
+export type EventType = 'hyrox' | 'running' | 'triathlon' | 'other';
+
+export type Phase = 'base' | 'build' | 'specific' | 'taper' | 'race' | 'after';
+
+export type Focus =
+  | 'push'
+  | 'pull'
+  | 'legs'
+  | 'strength'
+  | 'cardio'
+  | 'hybrid'
+  | 'run'
+  | 'swim'
+  | 'bike'
+  | 'brick'
+  | 'rest'
+  | 'race';
+
+export type ExerciseKind = 'lift' | 'cardio' | 'core' | 'carry';
+
+export type SessionStyle = 'sets' | 'rounds';
+
+export interface Profile {
+  name: string;
+  age: number;
+  height: string;
+  location: string;
+  about: string;
+}
+
+export interface Settings {
+  liftLogging: boolean;
+  theme: ThemeMode;
+  equipment: string[];
+  /** Null uses the default hybrid week. An id trains for that event. */
+  activeEventId: string | null;
+}
+
+export interface CustomEquipment {
+  id: string;
+  label: string;
+}
+
+export interface TrainingEvent {
+  id: string;
+  name: string;
+  type: EventType;
+  date: string;
+  notes: string;
+}
+
+export interface SwapOption {
+  name: string;
+  requires: string[];
+  kind: ExerciseKind;
+  repLabel: string;
+  weightStep: number;
+  repLow?: number;
+  repHigh?: number;
+  rir?: string;
+}
+
+export interface PlannedExercise {
+  id: string;
+  movementId: string;
+  name: string;
+  kind: ExerciseKind;
+  sets: number;
+  repLabel: string;
+  repLow?: number;
+  repHigh?: number;
+  rir?: string;
+  weightStep: number;
+  requires: string[];
+  coaching?: string;
+  alternatives: SwapOption[];
+  swappedFrom?: string;
+  unavailable?: boolean;
+}
+
+export interface DayPlan {
+  date: string;
+  weekday: number;
+  title: string;
+  focus: Focus;
+  summary: string;
+  guidance?: string;
+  style: SessionStyle;
+  rounds: number;
+  optionalRest: boolean;
+  rest: boolean;
+  exercises: PlannedExercise[];
+  phase: Phase | null;
+  phaseNote: string | null;
+  eventId: string | null;
+  eventName: string | null;
+  eventType: EventType | null;
+  daysOut: number | null;
+  showBanner: boolean;
+  planKey: string;
+}
+
+export interface SetLog {
+  id: string;
+  reps: number | null;
+  weightLb: number | null;
+  minutes: number | null;
+  done: boolean;
+  touched: boolean;
+}
+
+export interface SessionExercise {
+  id: string;
+  movementId: string;
+  name: string;
+  kind: ExerciseKind;
+  repLabel: string;
+  repLow?: number;
+  repHigh?: number;
+  rir?: string;
+  weightStep: number;
+  requires: string[];
+  coaching?: string;
+  notes: string;
+  alternatives: SwapOption[];
+  swappedFrom?: string;
+  unavailable?: boolean;
+  sets: SetLog[];
+}
+
+export interface SessionRecord {
+  id: string;
+  date: string;
+  title: string;
+  focus: Focus;
+  summary: string;
+  guidance?: string;
+  style: SessionStyle;
+  rounds: number;
+  optionalRest: boolean;
+  rest: boolean;
+  restedInstead: boolean;
+  exercises: SessionExercise[];
+  notes: string;
+  completed: boolean;
+  completedAt?: string;
+  dirty: boolean;
+  planKey: string;
+  phase: Phase | null;
+  eventId: string | null;
+}
+
+export interface WeighIn {
+  id: string;
+  date: string;
+  weightLb: number;
+  note: string;
+}
+
+export type MealSlot = 'breakfast' | 'snack-am' | 'lunch' | 'snack-pm' | 'dinner' | 'other';
+
+export type FoodGroup = 'meal' | 'snack' | 'drink';
+
+export interface QuickFood {
+  id: string;
+  name: string;
+  proteinG: number;
+  detail: string;
+  group?: FoodGroup;
+}
+
+export interface MealWindow {
+  id: string;
+  label: string;
+  time: string;
+  guidance: string;
+}
+
+export interface FoodRules {
+  good: string[];
+  limit: string[];
+  notes: string[];
+}
+
+export interface NutritionPlan {
+  proteinTargetG: number;
+  mealWindows: MealWindow[];
+  quickFoods: QuickFood[];
+  rules: FoodRules;
+}
+
+export interface FoodEntry {
+  id: string;
+  date: string;
+  time: string;
+  name: string;
+  proteinG: number;
+  mealSlot?: MealSlot;
+}
+
+export interface DailyCheck {
+  date: string;
+  fruitVeg: boolean;
+  proteinEach: boolean;
+  stoppedEarly: boolean;
+}
+
+export interface RecoveryTool {
+  id: string;
+  name: string;
+}
+
+export interface RecoveryLog {
+  id: string;
+  date: string;
+  toolId: string;
+  toolName: string;
+  durationMin: number;
+  focus: string;
+  notes: string;
+}
+
+export const EVENT_LABEL: Record<EventType, string> = {
+  hyrox: 'HYROX',
+  running: 'Running race',
+  triathlon: 'Triathlon / 70.3',
+  other: 'Other',
+};
+
+export const PHASE_LABEL: Record<Phase, string> = {
+  base: 'Base',
+  build: 'Build',
+  specific: 'Specific',
+  taper: 'Taper',
+  race: 'Race week',
+  after: 'After',
+};
+
+export function isStrengthFocus(focus: Focus): boolean {
+  return focus === 'push' || focus === 'pull' || focus === 'legs' || focus === 'strength';
+}
