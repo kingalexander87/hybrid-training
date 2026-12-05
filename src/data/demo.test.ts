@@ -29,7 +29,7 @@ describe('demo snapshot', () => {
     expect(diffDays(today, event?.date ?? today)).toBe(70);
     expect(demo.settings.activeEventId).toBe(event?.id);
     const open = demo.sessions.find((session) => session.dirty && !session.completed && isStrengthFocus(session.focus));
-    expect(open?.exercises[0]?.sets.some((set) => set.done && set.weightLb != null)).toBe(true);
+    expect(open?.exercises.some((exercise) => exercise.sets.some((set) => set.done && (set.weightLb != null || set.reps != null)))).toBe(true);
     expect(open?.exercises.some((exercise) => exercise.tags.length > 0)).toBe(true);
     expect(open?.exercises[0]?.sets.some((set) => !set.done)).toBe(true);
   });

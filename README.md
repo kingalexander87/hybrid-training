@@ -91,6 +91,34 @@ A full starter file is `examples/nutrition.json`. The same shape is shown in the
 
 Backup shape (`schemaVersion: 1`): `profile`, `settings` (including `liftLogging`, `theme`, `equipment`, `activeEventId`), `customEquipment`, `nutrition`, `events`, `sessions`, `weighIns`, `foodLog`, `checks`, `recoveryTools`, `recoveryLogs`, `integrations`.
 
+## Equipment profiles
+
+**Big gym** is the default: barbells, a rack, cables, machines, a Smith machine, pull-up bar, sled, SkiErg, rower, assault bike, wall ball, sandbag, kettlebells, and a treadmill, plus the dumbbells, bench, leg press, and bike. **Apartment gym** is the leg press, dumbbells, bench, bike, and rower. Both lists are editable in Settings. On Today, the chips switch the gym for that day and swap any exercise the chosen room can’t do. The big-gym week is barbell bench, incline press, cable fly and laterals, cable pushdowns, pull-ups, lat pulldown, cable rows, squats, RDL, leg curl and extension, and a Friday of real HYROX stations (SkiErg, sled push, sled pull, burpee broad jumps, row, farmers, sandbag lunges, wall balls). Rower and SkiErg intervals are on the swap list for easy cardio and the short finishers.
+
+## Garmin import
+
+Settings → Integrations → **Import Garmin CSV, GPX, or FIT**. In Garmin Connect that CSV is Activities → Export CSV. The file’s activity type, date, time, distance, average and max heart rate, and calories are stored in the cardio log. A run on a run day, or a ride on a bike day, marks that planned cardio session complete. Importing the same file again does not duplicate it, and a Strava copy of the same workout is treated as the same activity.
+
+## Strava
+
+Strava’s token exchange needs the client secret, so that step runs on a small Vercel API. The static app on GitHub Pages stays as it is. Tokens are saved only in this browser.
+
+Do this once:
+
+1. Open [https://www.strava.com/settings/api](https://www.strava.com/settings/api) and create an app (or open the one you already have).
+2. Set the application name to **Hybrid Training**.
+3. Set **Website** to the URL you will open the app on. If you connect from GitHub Pages, use `https://kingalexander87.github.io/hybrid-training/`. If you connect from Vercel, use that Vercel URL.
+4. Set **Authorization Callback Domain** to the host only, with no `https://` and no path. Pages: `kingalexander87.github.io`. Vercel: `your-app.vercel.app`. Strava only keeps one callback domain, so use the host you will actually press Connect on.
+5. Copy the **Client ID** and **Client Secret**.
+6. Import this repo into Vercel. Set the environment variables `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET`, and `VITE_BASE=/` (so the Vercel site is served from the domain root). Deploy.
+7. In the app, Settings → Integrations → **API base**, paste the Vercel origin, for example `https://your-app.vercel.app`, with no trailing path. Save happens as you type.
+8. Press **Connect Strava**. Approve the `activity:read_all` scope. You come back to the app, and the tokens stay on this phone.
+9. Opening the app after that pulls activities newer than the last sync. **Sync Strava now** does it immediately. **Disconnect Strava** deletes the token from this phone.
+
+The API routes are `POST /api/strava/token`, `POST /api/strava/refresh`, `GET /api/strava/config` (client id only), and `GET /api/strava/activities` (a pass-through, because the phone cannot call Strava’s activity list directly). None of them store the token. If API base is empty, the connect button stays hidden and explains why.
+
+GitHub Pages still deploys the static site from `main`. Strava only works once API base points at the Vercel deploy.
+
 ## Prescriptions
 
 Every lift shows its work on the card: sets and reps (`4 × 6–10` or `3 × 12–15`), rest, tempo when it matters (`3-1-1`), and an effort cue (`RIR 1–2` or `Last set to failure`). Compounds in the default week are 3–4 × 6–10 at RIR 1–2 with about 2 minutes’ rest. Isolation is 3 × 12–15 with a shorter rest. Laterals and calves use a drop set; triceps and curls take the last set to failure and are supersetted with the abs. Friday’s stations are EMOM. Tap a tag for a one-line how-to. **Prescription** on the card edits that exercise. Overload suggestions follow the prescribed range, and taper/race weeks drop a set and the grinding tags.

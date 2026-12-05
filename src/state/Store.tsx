@@ -1,5 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { exchangeStravaCode, fetchStravaActivities, readStravaTokens, takeStravaCode, writeStravaTokens } from '../data/strava';
 import { buildDemoSnapshot } from '../data/demo';
+import { importCardioEntries } from './updates';
 import { loadSnapshotIdb, loadSnapshotSync, parkRealSnapshot, pickNewer, saveSnapshotSync, takeParkedSnapshot } from '../data/storage';
 import { seedSnapshot } from '../data/snapshot';
 import type { AppSnapshot } from '../data/snapshotTypes';
@@ -62,6 +64,31 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (!hydrated) return;
     setPersistError(saveSnapshotSync(snapshot));
   }, [snapshot, hydrated]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    let cancel = false;
+    const apiBase = snapshotRef.current.settings.apiBase;
+    const code = takeStravaCode();
+    const run = async () => {
+      if (!apiBase) return;
+      if (code) {
+        const tokens = await exchangeStravaCode(apiBase, code);
+        writeStravaTokens(tokens);
+      }
+      const tokens = readStravaTokens();
+      if (!tokens) return;
+      const drafts = await fetchStravaActivities(apiBase, tokens);
+      const latest = readStravaTokens();
+      if (latest) writeStravaTokens({ ...latest, lastSyncAt: Math.floor(Date.now() / 1000) });
+      if (cancel) return;
+      setSnapshot((current) => importCardioEntries(current, drafts).snapshot);
+    };
+    void run().catch(() => undefined);
+    return () => {
+      cancel = true;
+    };
+  }, [hydrated]);
 
   useEffect(() => {
     const flush = () => {

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { formatLong } from '../domain/dates';
 import { equipmentFits, MOVEMENTS } from '../domain/library';
+import { equipmentForDate } from '../domain/profiles';
 import { lastForIndex, lastLift } from '../domain/overload';
 import type { SessionExercise, SessionRecord, SwapOption } from '../domain/types';
 import {
@@ -31,7 +32,7 @@ export function SessionScreen({ date, showBack = true }: { date: string; showBac
 
   useEffect(() => {
     update((current) => ensureSession(current, date).snapshot);
-  }, [date, snapshot.settings.equipment, snapshot.settings.activeEventId, snapshot.settings.liftLogging, update]);
+  }, [date, snapshot.settings.locationByDate, snapshot.settings.activeProfileId, snapshot.settings.profiles, snapshot.settings.activeEventId, snapshot.settings.liftLogging, update]);
 
   const session = snapshot.sessions.find((item) => item.date === date);
   const history = useMemo(() => snapshot.sessions.filter((item) => item.date !== date && item.completed), [snapshot.sessions, date]);
@@ -187,7 +188,7 @@ export function SessionScreen({ date, showBack = true }: { date: string; showBac
         <Sheet title="Swap exercise" onClose={() => setSwapId(null)}>
           <SwapList
             exercise={swapExercise}
-            equipment={snapshot.settings.equipment}
+            equipment={equipmentForDate(snapshot.settings, date)}
             onPick={(option) => {
               patch((current) => ({
                 ...current,
@@ -201,7 +202,7 @@ export function SessionScreen({ date, showBack = true }: { date: string; showBac
       {adding ? (
         <Sheet title="Add exercise" onClose={() => setAdding(false)}>
           <div className="stack">
-            {MOVEMENTS.filter((movement) => equipmentFits(movement.requires, snapshot.settings.equipment)).map((movement) => (
+            {MOVEMENTS.filter((movement) => equipmentFits(movement.requires, equipmentForDate(snapshot.settings, date))).map((movement) => (
               <button
                 key={movement.id}
                 type="button"

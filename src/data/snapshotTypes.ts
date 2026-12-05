@@ -10,6 +10,7 @@ import type {
   Settings,
   TrainingEvent,
   WeighIn,
+  CardioEntry,
 } from '../domain/types';
 
 export type {
@@ -24,6 +25,7 @@ export type {
   Settings,
   TrainingEvent,
   WeighIn,
+  CardioEntry,
 };
 
 export interface AppSnapshot {
@@ -40,6 +42,7 @@ export interface AppSnapshot {
   checks: DailyCheck[];
   recoveryTools: RecoveryTool[];
   recoveryLogs: RecoveryLog[];
+  cardioLog: CardioEntry[];
   integrations: {
     sync: 'local';
     nutritionFeed: 'manual';

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { formatDuration, formatMiles, formatPace } from '../domain/cardioImport';
 import { formatMonth, mondayOf, parseISO, todayISO } from '../domain/dates';
 import { planFor, sessionOn } from '../state/sessions';
 import { dayStatus, streakEnding, streakLabel, trackingStart, weekVolume, type DayMark } from '../domain/stats';
@@ -46,6 +47,25 @@ export function HistoryScreen() {
             <strong>{volume.minutesLogged}</strong> cardio minutes logged
           </p>
         ) : null}
+      </section>
+      <section className="card">
+        <h2>Cardio log</h2>
+        {snapshot.cardioLog.length === 0 ? <p className="note">Garmin imports and Strava activities land here.</p> : null}
+        <ul className="log">
+          {[...snapshot.cardioLog].sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 12).map((entry) => (
+            <li key={entry.id}>
+              <span>
+                <strong>{entry.name}</strong>
+                <small>
+                  {entry.date} · {formatDuration(entry.durationSec)}
+                  {entry.distanceM ? ` · ${formatMiles(entry.distanceM)}` : ''}
+                  {entry.paceSecPerMile ? ` · ${formatPace(entry.paceSecPerMile)}` : ''}
+                  {entry.avgHr ? ` · ${entry.avgHr}${entry.maxHr ? `/${entry.maxHr}` : ''} bpm` : ''}
+                </small>
+              </span>
+            </li>
+          ))}
+        </ul>
       </section>
       </div>
       <div className="history-col">

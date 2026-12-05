@@ -4,7 +4,7 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
-  base: '/hybrid-training/',
+  base: process.env.VITE_BASE || '/hybrid-training/',
   plugins: [
     react(),
     VitePWA({

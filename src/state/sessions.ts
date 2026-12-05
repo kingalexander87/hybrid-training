@@ -1,6 +1,7 @@
 import type { AppSnapshot } from '../data/snapshotTypes';
 import { uid } from '../domain/ids';
 import { equipmentFits, MOVEMENTS, movementById } from '../domain/library';
+import { equipmentForDate } from '../domain/profiles';
 import { lastLift } from '../domain/overload';
 import { buildDayPlan } from '../domain/plan';
 import type { DayPlan, PlannedExercise, SessionExercise, SessionRecord, SetLog, SwapOption, TrainingEvent } from '../domain/types';
@@ -14,7 +15,7 @@ export function activeEventOf(snapshot: AppSnapshot): TrainingEvent | null {
 export function planFor(snapshot: AppSnapshot, date: string): DayPlan {
   return buildDayPlan({
     date,
-    equipment: snapshot.settings.equipment,
+    equipment: equipmentForDate(snapshot.settings, date),
     event: activeEventOf(snapshot),
   });
 }
@@ -148,6 +149,36 @@ export function mapSession(snapshot: AppSnapshot, date: string, fn: (session: Se
   const ensured = ensureSession(snapshot, date);
   const next = fn(ensured.session);
   return upsertSession(ensured.snapshot, { ...next, dirty: true });
+}
+
+/** Swap exercises that the chosen gym can't do. Logged sets stay. */
+export function adaptSessionToEquipment(session: SessionRecord, equipment: readonly string[]): SessionRecord {
+  return {
+    ...session,
+    dirty: true,
+    exercises: session.exercises.map((exercise) => {
+      if (equipmentFits(exercise.requires, equipment)) return exercise;
+      const alt = exercise.alternatives.find((option) => equipmentFits(option.requires, equipment));
+      if (!alt) return { ...exercise, unavailable: true };
+      return {
+        ...exercise,
+        name: alt.name,
+        requires: alt.requires,
+        kind: alt.kind,
+        repLabel: alt.repLabel || exercise.repLabel,
+        weightStep: alt.weightStep,
+        repLow: alt.repLow ?? exercise.repLow,
+        repHigh: alt.repHigh ?? exercise.repHigh,
+        rir: alt.rir ?? exercise.rir,
+        restSec: alt.restSec ?? exercise.restSec,
+        tempo: alt.tempo ?? exercise.tempo,
+        effort: alt.effort ?? exercise.effort,
+        tags: alt.tags ?? exercise.tags,
+        swappedFrom: exercise.swappedFrom ?? exercise.name,
+        unavailable: false,
+      };
+    }),
+  };
 }
 
 export function completedRounds(session: SessionRecord): number {

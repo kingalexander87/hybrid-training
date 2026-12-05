@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { addDays } from './dates';
-import { DEFAULT_EQUIPMENT } from './library';
+import { APARTMENT_EQUIPMENT, DEFAULT_EQUIPMENT } from './library';
 import { mergeNutrition, defaultNutrition } from './nutrition';
 import { overloadCue } from './overload';
 import { buildDayPlan, buildWeek, phaseFromMonday, strengthDayCount } from './plan';
@@ -23,21 +23,21 @@ describe('default week', () => {
     const monday = buildDayPlan({ date: '2026-12-07', equipment: gear, event: null });
     expect(monday.title).toBe('Push + abs');
     expect(monday.exercises[0]).toMatchObject({ sets: 4, repLow: 6, repHigh: 10, restSec: 120, tempo: '3-1-1', effort: 'RIR 1–2' });
-    const laterals = monday.exercises.find((exercise) => exercise.name === 'Lateral raises');
-    const arms = monday.exercises.find((exercise) => exercise.name === 'Triceps extensions');
+    const laterals = monday.exercises.find((exercise) => exercise.name === 'Cable lateral raise');
+    const arms = monday.exercises.find((exercise) => exercise.name === 'Cable triceps pushdown');
     const abs = monday.exercises.find((exercise) => exercise.name === 'Leg raises');
     expect(laterals?.tags).toContain('drop-set');
     expect(laterals?.restSec).toBe(60);
     expect(arms?.tags).toEqual(expect.arrayContaining(['failure', 'superset']));
     expect(arms?.supersetWith).toBe(abs?.id);
     expect(monday.exercises.map((exercise) => exercise.name)).toEqual([
-      'Dumbbell bench press',
-      'Incline dumbbell press',
-      'Seated dumbbell shoulder press',
-      'Lateral raises',
-      'Triceps extensions',
+      'Barbell bench press',
+      'Incline barbell press',
+      'Cable fly',
+      'Cable lateral raise',
+      'Cable triceps pushdown',
       'Leg raises',
-      'Bike intervals',
+      'SkiErg intervals',
     ]);
     expect(buildDayPlan({ date: '2026-12-08', equipment: gear, event: null }).title).toBe('Legs');
     const wednesday = buildDayPlan({ date: '2026-12-09', equipment: gear, event: null });
@@ -48,7 +48,9 @@ describe('default week', () => {
     expect(friday.exercises.every((exercise) => exercise.tags.includes('emom'))).toBe(true);
     expect(friday.focus).toBe('hybrid');
     expect(friday.rounds).toBe(5);
-    expect(friday.exercises.map((exercise) => exercise.name)).toContain('Dumbbell thrusters');
+    expect(friday.exercises.map((exercise) => exercise.name)).toEqual(
+      expect.arrayContaining(['Sled push', 'Sled pull', 'SkiErg', 'Row', 'Wall balls', 'Sandbag lunges', 'Burpee broad jumps', 'Farmer carry']),
+    );
     const saturday = buildDayPlan({ date: '2026-12-12', equipment: gear, event: null });
     expect(saturday.title).toBe('Long easy run');
     expect(saturday.exercises[0]?.repLabel).toBe('45–60 min');
@@ -72,10 +74,14 @@ describe('default week', () => {
 });
 
 describe('equipment swaps', () => {
-  it('replaces the leg press when that machine is missing', () => {
-    const tuesday = buildDayPlan({ date: '2026-12-08', equipment: ['dumbbells', 'bench', 'bike'], event: null });
-    expect(tuesday.exercises[0]?.name).toBe('Goblet squat');
-    expect(tuesday.exercises[0]?.swappedFrom).toBe('Leg press');
+  it('uses the back squat at the big gym and the leg press in the apartment', () => {
+    const big = buildDayPlan({ date: '2026-12-08', equipment: DEFAULT_EQUIPMENT, event: null });
+    expect(big.exercises[0]?.name).toBe('Back squat');
+    const apartment = buildDayPlan({ date: '2026-12-08', equipment: APARTMENT_EQUIPMENT, event: null });
+    expect(apartment.exercises[0]?.name).toBe('Leg press');
+    expect(apartment.exercises[0]?.swappedFrom).toBe('Back squat');
+    const noLegPress = buildDayPlan({ date: '2026-12-08', equipment: ['dumbbells', 'bench', 'bike'], event: null });
+    expect(noLegPress.exercises[0]?.name).toBe('Goblet squat');
   });
 
   it('uses a floor press when the bench is missing and push-ups when the bells are missing', () => {
@@ -95,8 +101,8 @@ describe('taper prescriptions', () => {
   it('cuts a set and drops grinding tags', () => {
     const event: TrainingEvent = { id: 'e', name: 'HYROX', type: 'hyrox', date: '2026-12-21', notes: '' };
     const monday = buildDayPlan({ date: '2026-12-07', equipment: gear, event });
-    const bench = monday.exercises.find((exercise) => exercise.movementId === 'db-bench');
-    const laterals = monday.exercises.find((exercise) => exercise.movementId === 'lateral-raise');
+    const bench = monday.exercises.find((exercise) => exercise.movementId === 'bb-bench');
+    const laterals = monday.exercises.find((exercise) => exercise.movementId === 'cable-lateral');
     expect(bench?.sets).toBe(3);
     expect(laterals?.tags ?? []).not.toContain('drop-set');
     expect(laterals?.restSec).toBe(75);
@@ -193,18 +199,25 @@ describe('nutrition import', () => {
 
 describe('sessions', () => {
   it('rebuilds an untouched day when equipment changes and keeps a dirty one', () => {
-    let snapshot = seedSnapshot();
+    const useGear = (snapshot: ReturnType<typeof seedSnapshot>, equipment: string[]) => ({
+      ...snapshot,
+      settings: {
+        ...snapshot.settings,
+        equipment,
+        activeProfileId: 'big-gym',
+        locationByDate: {},
+        profiles: snapshot.settings.profiles.map((profile) => (profile.id === 'big-gym' ? { ...profile, equipment } : profile)),
+      },
+    });
+    let snapshot = useGear(seedSnapshot(), [...DEFAULT_EQUIPMENT]);
     snapshot = { ...snapshot, updatedAt: '2026-01-01T00:00:00.000Z' };
     snapshot = ensureSession(snapshot, '2026-12-08').snapshot;
-    expect(snapshot.sessions[0]?.exercises[0]?.name).toBe('Leg press');
-    snapshot = { ...snapshot, settings: { ...snapshot.settings, equipment: ['dumbbells', 'bench', 'bike'] } };
+    expect(snapshot.sessions[0]?.exercises[0]?.name).toBe('Back squat');
+    snapshot = useGear(snapshot, ['dumbbells', 'bench', 'bike']);
     const regenerated = ensureSession(snapshot, '2026-12-08');
     expect(regenerated.session.exercises[0]?.name).toBe('Goblet squat');
     const dirty = mapSession(regenerated.snapshot, '2026-12-08', (session) => session);
-    const kept = ensureSession(
-      { ...dirty, settings: { ...dirty.settings, equipment: [...DEFAULT_EQUIPMENT] } },
-      '2026-12-08',
-    );
+    const kept = ensureSession(useGear(dirty, [...DEFAULT_EQUIPMENT]), '2026-12-08');
     expect(kept.session.exercises[0]?.name).toBe('Goblet squat');
   });
 });

@@ -1,4 +1,4 @@
-import { DEFAULT_EQUIPMENT } from '../domain/library';
+import { defaultProfiles, DEFAULT_EQUIPMENT } from '../domain/library';
 import { defaultNutrition } from '../domain/nutrition';
 import type {
   AppSnapshot,
@@ -48,6 +48,11 @@ export function seedSnapshot(): AppSnapshot {
       liftLogging: false,
       theme: 'system',
       equipment: [...DEFAULT_EQUIPMENT],
+      profiles: defaultProfiles(),
+      activeProfileId: 'big-gym',
+      locationByDate: {},
+      apiBase: '',
+      stravaClientId: '',
       activeEventId: null,
     },
     customEquipment: [],
@@ -63,6 +68,7 @@ export function seedSnapshot(): AppSnapshot {
       { id: 'sauna', name: 'Gym sauna' },
     ],
     recoveryLogs: [],
+    cardioLog: [],
     integrations: { sync: 'local', nutritionFeed: 'manual' },
   };
 }
@@ -92,6 +98,11 @@ export function normalize(input: AppSnapshot): AppSnapshot {
       liftLogging: Boolean(settings.liftLogging),
       theme: settings.theme === 'dark' || settings.theme === 'light' ? settings.theme : 'system',
       equipment,
+      profiles: Array.isArray(settings.profiles) && settings.profiles.length > 0 ? settings.profiles : seed.settings.profiles,
+      activeProfileId: typeof settings.activeProfileId === 'string' ? settings.activeProfileId : 'big-gym',
+      locationByDate: settings.locationByDate && typeof settings.locationByDate === 'object' ? settings.locationByDate : {},
+      apiBase: typeof settings.apiBase === 'string' ? settings.apiBase : '',
+      stravaClientId: typeof settings.stravaClientId === 'string' ? settings.stravaClientId : '',
       activeEventId: typeof settings.activeEventId === 'string' ? settings.activeEventId : null,
     },
     customEquipment: Array.isArray(input.customEquipment) ? input.customEquipment.filter(isCustomEquipment) : [],
@@ -103,6 +114,7 @@ export function normalize(input: AppSnapshot): AppSnapshot {
     checks: Array.isArray(input.checks) ? input.checks.filter(isCheck) : [],
     recoveryTools: Array.isArray(input.recoveryTools) && input.recoveryTools.length > 0 ? input.recoveryTools.filter(isTool) : seed.recoveryTools,
     recoveryLogs: Array.isArray(input.recoveryLogs) ? input.recoveryLogs.filter(isRecovery) : [],
+    cardioLog: Array.isArray(input.cardioLog) ? input.cardioLog.filter(isCardio) : [],
     integrations: { sync: 'local', nutritionFeed: 'manual' },
     demo: input.demo === true,
   };
@@ -145,6 +157,10 @@ function isTool(value: RecoveryTool): boolean {
 
 function isRecovery(value: RecoveryLog): boolean {
   return Boolean(value && typeof value.id === 'string' && typeof value.date === 'string');
+}
+
+function isCardio(value: { id?: string; date?: string; externalId?: string }): boolean {
+  return Boolean(value && typeof value.id === 'string' && typeof value.date === 'string' && typeof value.externalId === 'string');
 }
 
 export type ImportKind = 'backup' | 'nutrition' | 'invalid';

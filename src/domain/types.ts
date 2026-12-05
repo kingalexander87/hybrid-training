@@ -36,6 +36,15 @@ export interface Settings {
   liftLogging: boolean;
   theme: ThemeMode;
   equipment: string[];
+  profiles: EquipmentProfile[];
+  /** Default location for days that don’t have their own. */
+  activeProfileId: string;
+  /** Per-session gym. Key is YYYY-MM-DD. */
+  locationByDate: Record<string, string>;
+  /** Vercel origin for Strava token routes. Empty means same origin, then none. */
+  apiBase: string;
+  /** Public Strava client id. The secret never lives here. */
+  stravaClientId: string;
   /** Null uses the default hybrid week. An id trains for that event. */
   activeEventId: string | null;
 }
@@ -43,6 +52,12 @@ export interface Settings {
 export interface CustomEquipment {
   id: string;
   label: string;
+}
+
+export interface EquipmentProfile {
+  id: string;
+  name: string;
+  equipment: string[];
 }
 
 export interface TrainingEvent {
@@ -175,6 +190,24 @@ export interface WeighIn {
   date: string;
   weightLb: number;
   note: string;
+}
+
+export type CardioSource = 'garmin-csv' | 'garmin-gpx' | 'garmin-fit' | 'strava';
+
+export interface CardioEntry {
+  id: string;
+  source: CardioSource;
+  externalId: string;
+  activityType: string;
+  name: string;
+  date: string;
+  durationSec: number;
+  distanceM: number | null;
+  avgHr: number | null;
+  maxHr: number | null;
+  calories: number | null;
+  /** Seconds per mile, when distance is known. */
+  paceSecPerMile: number | null;
 }
 
 export type MealSlot = 'breakfast' | 'snack-am' | 'lunch' | 'snack-pm' | 'dinner' | 'other';

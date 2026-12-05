@@ -79,21 +79,24 @@ function day(
   };
 }
 
-const PUSH = ['db-bench', 'incline-db', 'seated-press', 'lateral-raise', 'triceps', 'leg-raise', 'bike-intervals'];
-const PUSH_SHORT = ['db-bench', 'seated-press', 'lateral-raise', 'triceps', 'leg-raise'];
-const PULL = ['one-arm-row', 'chest-row', 'pullover', 'rear-delt', 'curl', 'dead-bug', 'bike-intervals'];
-const PULL_SHORT = ['one-arm-row', 'rear-delt', 'curl', 'dead-bug'];
-const LEGS = ['leg-press', 'rdl', 'bulgarian', 'lunge', 'calf', 'leg-raise'];
-const LEGS_SHORT = ['leg-press', 'rdl', 'lunge', 'calf'];
+const PUSH = ['bb-bench', 'incline-bb', 'cable-fly', 'cable-lateral', 'triceps-pushdown', 'leg-raise', 'skierg-intervals'];
+const PUSH_SHORT = ['bb-bench', 'cable-lateral', 'triceps-pushdown', 'leg-raise'];
+const PULL = ['pull-up', 'lat-pulldown', 'cable-row', 'rear-cable', 'cable-curl', 'dead-bug', 'rower-intervals'];
+const PULL_SHORT = ['pull-up', 'cable-row', 'cable-curl', 'dead-bug'];
+const LEGS = ['back-squat', 'bb-rdl', 'leg-curl', 'leg-extension', 'lunge', 'calf'];
+const LEGS_SHORT = ['back-squat', 'bb-rdl', 'lunge', 'calf'];
 
 function hyroxBlocks(rounds: number): Block[] {
   const emom = { tags: ['emom'] as IntensityTag[], effort: 'Start each minute', restSec: 0 };
   return [
-    { movement: 'thruster', sets: rounds, ...emom },
+    { movement: 'skierg', sets: rounds, ...emom },
+    { movement: 'sled-push', sets: rounds, ...emom },
+    { movement: 'sled-pull', sets: rounds, ...emom },
+    { movement: 'burpee-broad', sets: rounds, ...emom, tags: ['emom', 'amrap'] },
+    { movement: 'row-erg', sets: rounds, ...emom },
     { movement: 'farmer', sets: rounds, ...emom },
-    { movement: 'lunge', sets: rounds, repLabel: '10 each leg', repLow: 10, repHigh: 10, ...emom },
-    { movement: 'burpee', sets: rounds, ...emom, tags: ['emom', 'amrap'] },
-    { movement: 'bike-sprint', sets: rounds, ...emom },
+    { movement: 'sandbag-lunge', sets: rounds, repLabel: '10 each leg', ...emom },
+    { movement: 'wall-ball', sets: rounds, ...emom },
   ];
 }
 
@@ -105,7 +108,7 @@ function circuit(
   return day(weekday, 'HYROX circuit', 'hybrid', summary, hyroxBlocks(rounds), {
     style: 'rounds',
     rounds,
-    guidance: 'EMOM: start each station at the top of the minute and rest with what’s left. Stop a round early if form fades. No sled or rower here — carries, lunges, thrusters, burpees, and the bike cover the work.',
+    guidance: 'EMOM stations: SkiErg, sled push, sled pull, burpee broad jumps, row, farmers, sandbag lunges, wall balls. At the apartment these swap to the rower, lunges, rows, thrusters, and carries.',
   });
 }
 
@@ -118,12 +121,12 @@ function defaultWeek(): DayDef[] {
       optionalRest: true,
       guidance: 'The run is the plan. Rest is fine if you want it.',
     }),
-    day(1, 'Push + abs', 'push', 'Pressing work, a little abs, then a short bike finisher.', PUSH, strengthGuide),
-    day(2, 'Legs', 'legs', 'Leg press, hinges, single-leg work, calves, and leg raises.', LEGS, strengthGuide),
-    day(3, 'Easy cardio', 'cardio', 'BodyPump or GRIT if that class is on. Otherwise 35–45 min easy bike.', ['easy-cardio'], {
-      guidance: 'One of those is the session. You don’t need both.',
+    day(1, 'Push + abs', 'push', 'Barbell pressing, cables, abs, then a short SkiErg finisher.', PUSH, strengthGuide),
+    day(2, 'Legs', 'legs', 'Squat, RDL, curl, extension, lunges, and calves.', LEGS, strengthGuide),
+    day(3, 'Easy cardio', 'cardio', 'BodyPump or GRIT if that class is on. Otherwise 35–45 min easy bike, rower, or SkiErg.', ['easy-cardio'], {
+      guidance: 'One of those is the session. Swap to the rower or SkiErg from the exercise if you want that instead of the bike.',
     }),
-    day(4, 'Pull + abs', 'pull', 'Rows, pullover, rear delts, curls, abs, then a short bike finisher.', PULL, strengthGuide),
+    day(4, 'Pull + abs', 'pull', 'Pull-ups, pulldown, cable rows, curls, abs, then a short rower finisher.', PULL, strengthGuide),
     circuit(5, 5, '4–5 rounds. Five is the plan. Stop at four if form fades.'),
     day(6, 'Long easy run', 'run', '45–60 minutes outdoors, easy enough to talk.', ['long-run']),
   ];

@@ -2,9 +2,10 @@ import { addDays, formatLong, formatWeekday, mondayOf, todayISO } from '../domai
 import { daysOutLabel, shortFocus } from '../domain/plan';
 import { PHASE_LABEL } from '../domain/types';
 import { dayStatus, streakEnding, streakLabel, trackingStart } from '../domain/stats';
+import { profileForDate } from '../domain/profiles';
 import { planFor, sessionOn } from '../state/sessions';
 import { useStore } from '../state/Store';
-import { markRest } from '../state/updates';
+import { markRest, setDayLocation } from '../state/updates';
 import { prescription } from './format';
 import { useEditorFocus } from './editorFocus';
 
@@ -47,6 +48,18 @@ export function TodayScreen({ selectedDate }: { selectedDate?: string }) {
         <p className="streak">{streakLabel(streak)}</p>
       </header>
       <p className="kicker">{formatLong(focus)}</p>
+      <div className="chips" aria-label="Gym for this session">
+        {snapshot.settings.profiles.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            className={item.id === profileForDate(snapshot.settings, focus).id ? 'chip on' : 'chip'}
+            onClick={() => update((state) => setDayLocation(state, focus, item.id))}
+          >
+            {item.name}
+          </button>
+        ))}
+      </div>
       {plan.showBanner && plan.eventName && plan.phase ? (
         <p className="pill">
           {plan.eventName} · {PHASE_LABEL[plan.phase]}

@@ -1,3 +1,4 @@
+import { BIG_GYM_MOVEMENTS } from './gymMovements';
 import type { ExerciseKind, IntensityTag, SwapOption } from './types';
 
 export interface Movement {
@@ -370,6 +371,8 @@ const RAW_MOVEMENTS: Movement[] = [
     weightStep: 0,
     coaching: 'BodyPump or GRIT replaces this if that class is on.',
     alternatives: [
+      swap('Easy SkiErg', ['skierg'], { kind: 'cardio', repLabel: '35–45 min', weightStep: 0 }),
+      swap('Easy row', ['rower'], { kind: 'cardio', repLabel: '35–45 min', weightStep: 0 }),
       swap('BodyPump or GRIT', ['bodyweight'], { kind: 'cardio', repLabel: 'Class', weightStep: 0 }),
       swap('Easy jog', ['outdoors'], { kind: 'cardio', repLabel: '35–45 min', weightStep: 0 }),
     ],
@@ -472,8 +475,33 @@ const PRESCRIBE: Record<string, Partial<Movement>> = {
   'seated-press': { sets: 3, repLow: 6, repHigh: 10, restSec: 90, effort: 'RIR 1–2', rir: '1–2' },
   'lateral-raise': { sets: 3, repLow: 12, repHigh: 15, restSec: 60, effort: 'Drop set on the last set', rir: undefined, tags: ['drop-set'] },
   triceps: { sets: 3, repLow: 12, repHigh: 15, restSec: 60, effort: 'Last set to failure', rir: undefined, tags: ['failure', 'superset'], supersetPartner: 'leg-raise' },
-  'leg-raise': { sets: 3, repLow: 12, repHigh: 15, restSec: 45, effort: 'Smooth reps', tags: ['superset'], supersetPartner: 'triceps' },
-  'dead-bug': { sets: 3, repLow: 8, repHigh: 12, restSec: 45, effort: 'Smooth reps', tags: ['superset'], supersetPartner: 'curl' },
+  'leg-raise': { sets: 3, repLow: 12, repHigh: 15, restSec: 45, effort: 'Smooth reps', tags: ['superset'], supersetPartner: 'triceps-pushdown' },
+  'dead-bug': { sets: 3, repLow: 8, repHigh: 12, restSec: 45, effort: 'Smooth reps', tags: ['superset'], supersetPartner: 'cable-curl' },
+  'bb-bench': { sets: 4, repLow: 6, repHigh: 10, restSec: 120, tempo: '3-1-1', effort: 'RIR 1–2', rir: '1–2' },
+  'incline-bb': { sets: 3, repLow: 8, repHigh: 10, restSec: 90, tempo: '3-1-1', effort: 'RIR 1–2', rir: '1–2' },
+  'cable-fly': { sets: 3, repLow: 10, repHigh: 15, restSec: 60, effort: 'RIR 1–2', rir: '1–2' },
+  'cable-lateral': { sets: 3, repLow: 12, repHigh: 15, restSec: 60, effort: 'Drop set on the last set', tags: ['drop-set'] },
+  'triceps-pushdown': { sets: 3, repLow: 12, repHigh: 15, restSec: 60, effort: 'Last set to failure', tags: ['failure', 'superset'], supersetPartner: 'leg-raise' },
+  'pull-up': { sets: 4, repLow: 6, repHigh: 10, restSec: 120, tempo: '3-1-1', effort: 'RIR 1–2', rir: '1–2' },
+  'lat-pulldown': { sets: 3, repLow: 8, repHigh: 12, restSec: 90, effort: 'RIR 1–2', rir: '1–2' },
+  'cable-row': { sets: 4, repLow: 6, repHigh: 10, restSec: 120, tempo: '2-1-1', effort: 'RIR 1–2', rir: '1–2' },
+  'rear-cable': { sets: 3, repLow: 12, repHigh: 15, restSec: 60, effort: 'RIR 1–2', rir: '1–2' },
+  'cable-curl': { sets: 3, repLow: 12, repHigh: 15, restSec: 60, effort: 'Last set to failure', tags: ['failure', 'superset'], supersetPartner: 'dead-bug' },
+  'back-squat': { sets: 4, repLow: 6, repHigh: 10, restSec: 150, tempo: '3-1-1', effort: 'RIR 1–2', rir: '1–2' },
+  'bb-rdl': { sets: 3, repLow: 6, repHigh: 10, restSec: 120, tempo: '3-1-1', effort: 'RIR 1–2', rir: '1–2' },
+  'leg-curl': { sets: 3, repLow: 10, repHigh: 15, restSec: 60, effort: 'RIR 1–2', rir: '1–2' },
+  'leg-extension': { sets: 3, repLow: 12, repHigh: 15, restSec: 60, effort: 'Last set to failure', tags: ['failure'] },
+  'sled-push': { restSec: 0, effort: 'Start each minute', tags: ['emom'] },
+  'sled-pull': { restSec: 0, effort: 'Start each minute', tags: ['emom'] },
+  'wall-ball': { sets: 4, repLow: 15, repHigh: 20, restSec: 0, effort: 'Start each minute', tags: ['emom'] },
+  'sandbag-lunge': { sets: 4, repLow: 8, repHigh: 10, restSec: 0, effort: 'Start each minute', tags: ['emom'] },
+  'burpee-broad': { sets: 4, repLow: 8, repHigh: 12, restSec: 0, effort: 'As many as are clean', tags: ['emom', 'amrap'] },
+  skierg: { restSec: 0, effort: 'Start each minute', tags: ['emom'] },
+  'row-erg': { restSec: 0, effort: 'Start each minute', tags: ['emom'] },
+  'skierg-intervals': { restSec: 90, effort: '30s hard / 90s easy' },
+  'rower-intervals': { restSec: 90, effort: '30s hard / 90s easy' },
+  'easy-row': { restSec: 0, effort: 'Conversational' },
+  'easy-ski': { restSec: 0, effort: 'Conversational' },
   'one-arm-row': { sets: 4, repLow: 6, repHigh: 10, restSec: 120, tempo: '3-1-1', effort: 'RIR 1–2', rir: '1–2' },
   'chest-row': { sets: 3, repLow: 8, repHigh: 10, restSec: 90, effort: 'RIR 1–2', rir: '1–2' },
   pullover: { sets: 3, repLow: 8, repHigh: 12, restSec: 90, effort: 'RIR 1–2', rir: '1–2' },
@@ -504,7 +532,7 @@ function prescribe(movement: Movement): Movement {
   return next;
 }
 
-export const MOVEMENTS: Movement[] = RAW_MOVEMENTS.map(prescribe);
+export const MOVEMENTS: Movement[] = [...RAW_MOVEMENTS, ...BIG_GYM_MOVEMENTS].map(prescribe);
 
 const byId = new Map(MOVEMENTS.map((movement) => [movement.id, movement]));
 
@@ -515,13 +543,42 @@ export function movementById(id: string): Movement {
 }
 
 export const EQUIPMENT_CATALOG: { id: string; label: string }[] = [
+  { id: 'barbell', label: 'Barbells' },
+  { id: 'rack', label: 'Squat rack' },
+  { id: 'cables', label: 'Cables' },
+  { id: 'machines', label: 'Machines' },
+  { id: 'smith', label: 'Smith machine' },
+  { id: 'pull-up-bar', label: 'Pull-up bar' },
+  { id: 'sled', label: 'Sled' },
+  { id: 'skierg', label: 'SkiErg' },
+  { id: 'rower', label: 'Rower' },
+  { id: 'assault-bike', label: 'Assault bike' },
+  { id: 'wall-ball', label: 'Wall ball' },
+  { id: 'sandbag', label: 'Sandbag' },
+  { id: 'kettlebell', label: 'Kettlebells' },
+  { id: 'treadmill', label: 'Treadmill' },
   { id: 'dumbbells', label: 'Dumbbells' },
   { id: 'bench', label: 'Bench' },
   { id: 'leg-press', label: 'Leg press' },
   { id: 'bike', label: 'Bike' },
 ];
 
-export const DEFAULT_EQUIPMENT = EQUIPMENT_CATALOG.map((item) => item.id);
+export const BIG_GYM_EQUIPMENT = EQUIPMENT_CATALOG.map((item) => item.id);
+export const APARTMENT_EQUIPMENT = ['dumbbells', 'bench', 'leg-press', 'bike', 'rower'];
+export const DEFAULT_EQUIPMENT = BIG_GYM_EQUIPMENT;
+
+export interface EquipmentProfile {
+  id: string;
+  name: string;
+  equipment: string[];
+}
+
+export function defaultProfiles(): EquipmentProfile[] {
+  return [
+    { id: 'big-gym', name: 'Big gym', equipment: [...BIG_GYM_EQUIPMENT] },
+    { id: 'apartment', name: 'Apartment gym', equipment: [...APARTMENT_EQUIPMENT] },
+  ];
+}
 
 export function equipmentFits(requires: string[], owned: readonly string[]): boolean {
   return requires.every((tag) => tag === 'bodyweight' || tag === 'outdoors' || owned.includes(tag));

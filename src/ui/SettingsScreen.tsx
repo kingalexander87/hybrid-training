@@ -3,7 +3,9 @@ import { EQUIPMENT_CATALOG } from '../domain/library';
 import { slug } from '../domain/ids';
 import { classifyImport, parseSnapshot } from '../data/snapshot';
 import { localOnlySync } from '../data/sync';
-import { applyNutritionImport, replaceSnapshot, resetNutrition, withCustomEquipment, withEquipment, withLiftLogging, withProfile, withTheme } from '../state/updates';
+import { parseFit, parseGarminCsv, parseGpx, type CardioDraft } from '../domain/cardioImport';
+import { fetchStravaActivities, fetchStravaClientId, readStravaTokens, stravaAuthorizeUrl, writeStravaTokens } from '../data/strava';
+import { applyNutritionImport, importCardioEntries, renameProfile, replaceSnapshot, resetNutrition, updateProfileEquipment, withCustomEquipment, withLiftLogging, withProfile, withTheme } from '../state/updates';
 import { useStore } from '../state/Store';
 import { equipmentLabel } from './format';
 import { Switch } from './ui';
@@ -17,15 +19,19 @@ export function SettingsScreen() {
   const [gear, setGear] = useState('');
   const [confirmDemo, setConfirmDemo] = useState(false);
   const [confirmClearDemo, setConfirmClearDemo] = useState(false);
+  const [editingProfileId, setEditingProfileId] = useState(snapshot.settings.activeProfileId || 'big-gym');
+  const [stravaName, setStravaName] = useState(() => readStravaTokens()?.athleteName ?? '');
   const profile = snapshot.profile;
+  const gym = snapshot.settings.profiles.find((item) => item.id === editingProfileId) ?? snapshot.settings.profiles[0];
 
-  const owned = new Set(snapshot.settings.equipment);
+  const owned = new Set(gym?.equipment ?? []);
   const catalogIds = new Set(EQUIPMENT_CATALOG.map((item) => item.id));
   const custom = snapshot.customEquipment.filter((item) => !catalogIds.has(item.id));
 
   function toggleEquipment(id: string) {
-    const next = owned.has(id) ? snapshot.settings.equipment.filter((item) => item !== id) : [...snapshot.settings.equipment, id];
-    update((state) => withEquipment(state, next));
+    if (!gym) return;
+    const next = owned.has(id) ? gym.equipment.filter((item) => item !== id) : [...gym.equipment, id];
+    update((state) => updateProfileEquipment(state, gym.id, next));
   }
 
   return (
@@ -87,8 +93,22 @@ export function SettingsScreen() {
         />
       </section>
       <section className="card">
-        <h2>Equipment</h2>
-        <p>Exercises and swaps follow this list. Bodyweight and outdoor running stay available.</p>
+        <h2>Equipment profiles</h2>
+        <p>Big gym is the commercial floor. Apartment gym is the leg press, dumbbells, bench, bike, and rower. Edit either list. Today’s screen picks which one a session uses.</p>
+        <div className="chips">
+          {snapshot.settings.profiles.map((item) => (
+            <button key={item.id} type="button" className={item.id === gym?.id ? 'chip on' : 'chip'} onClick={() => setEditingProfileId(item.id)}>
+              {item.name}
+            </button>
+          ))}
+        </div>
+        {gym ? (
+          <label className="field">
+            <span>Profile name</span>
+            <input value={gym.name} onChange={(event) => update((state) => renameProfile(state, gym.id, event.target.value))} />
+          </label>
+        ) : null}
+        <p>Bodyweight and outdoor running stay available in both places.</p>
         <div className="stack">
           {EQUIPMENT_CATALOG.map((item) => (
             <Switch key={item.id} checked={owned.has(item.id)} label={item.label} onChange={() => toggleEquipment(item.id)} />
@@ -107,7 +127,9 @@ export function SettingsScreen() {
             const exists = catalogIds.has(id) || snapshot.customEquipment.some((item) => item.id === id);
             update((state) => {
               const withCustom = exists ? state : withCustomEquipment(state, [...state.customEquipment, { id, label }]);
-              return withEquipment(withCustom, withCustom.settings.equipment.includes(id) ? withCustom.settings.equipment : [...withCustom.settings.equipment, id]);
+              const current = withCustom.settings.profiles.find((item) => item.id === gym?.id);
+              const list = current?.equipment ?? [];
+              return updateProfileEquipment(withCustom, gym?.id ?? 'big-gym', list.includes(id) ? list : [...list, id]);
             });
             setGear('');
           }}
@@ -120,7 +142,7 @@ export function SettingsScreen() {
             Add
           </button>
         </form>
-        <p className="note">Owned now: {snapshot.settings.equipment.map((id) => equipmentLabel(id, snapshot.customEquipment)).join(', ') || 'bodyweight only'}.</p>
+        <p className="note">In {gym?.name}: {(gym?.equipment ?? []).map((id) => equipmentLabel(id, snapshot.customEquipment)).join(', ') || 'bodyweight only'}.</p>
       </section>
       <section className="card">
         <h2>Appearance</h2>
@@ -163,9 +185,117 @@ export function SettingsScreen() {
         </label>
       </section>
       <section className="card">
+        <h2>Integrations</h2>
+        <p>Garmin files stay on this phone. Strava tokens stay on this phone too. The client secret only lives on the Vercel API.</p>
+        <label className="field">
+          <span>API base</span>
+          <input
+            value={snapshot.settings.apiBase}
+            placeholder="https://your-app.vercel.app"
+            onChange={(event) => update((state) => ({ ...state, settings: { ...state.settings, apiBase: event.target.value.trim() }, updatedAt: new Date().toISOString() }))}
+          />
+        </label>
+        <p className="note">Leave this as your Vercel URL. On GitHub Pages the Strava button needs it. If this install is the Vercel site, you can put that same URL here.</p>
+        <label className="file-btn">
+          Import Garmin CSV, GPX, or FIT
+          <input
+            type="file"
+            accept=".csv,.gpx,.fit,text/csv,application/gpx+xml"
+            multiple
+            onChange={async (event) => {
+              const files = [...(event.target.files ?? [])];
+              const drafts: CardioDraft[] = [];
+              for (const file of files) {
+                if (/\.fit$/i.test(file.name)) {
+                  const parsed = parseFit(await file.arrayBuffer());
+                  if (parsed) drafts.push(parsed);
+                } else {
+                  const text = await file.text();
+                  if (/\.gpx$/i.test(file.name) || text.includes('<gpx')) {
+                    const parsed = parseGpx(text, file.name);
+                    if (parsed) drafts.push(parsed);
+                  } else drafts.push(...parseGarminCsv(text));
+                }
+              }
+              let added = 0;
+              update((state) => {
+                const result = importCardioEntries(state, drafts);
+                added = result.added;
+                return result.snapshot;
+              });
+              setMessage(added ? `Added ${added} new activities. Matches were skipped.` : 'Nothing new. Those activities were already in the log.');
+              event.target.value = '';
+            }}
+          />
+        </label>
+        {snapshot.settings.apiBase ? (
+          <button
+            type="button"
+            className="btn primary"
+            onClick={async () => {
+              try {
+                let clientId = snapshot.settings.stravaClientId;
+                if (!clientId) clientId = await fetchStravaClientId(snapshot.settings.apiBase);
+                if (!clientId) {
+                  setMessage('The API did not return a Strava client id. Check STRAVA_CLIENT_ID on Vercel.');
+                  return;
+                }
+                update((state) => ({ ...state, settings: { ...state.settings, stravaClientId: clientId }, updatedAt: new Date().toISOString() }));
+                window.location.assign(stravaAuthorizeUrl(clientId));
+              } catch (error) {
+                setMessage(error instanceof Error ? error.message : 'Could not reach the Strava API.');
+              }
+            }}
+          >
+            {stravaName ? `Strava connected${stravaName ? ` · ${stravaName}` : ''}` : 'Connect Strava'}
+          </button>
+        ) : (
+          <p className="note">Strava sync needs the Vercel API base above. The button shows up once that URL is saved.</p>
+        )}
+        {stravaName ? (
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={async () => {
+              const tokens = readStravaTokens();
+              if (!tokens || !snapshot.settings.apiBase) return;
+              try {
+                const drafts = await fetchStravaActivities(snapshot.settings.apiBase, tokens);
+                const latest = readStravaTokens();
+                if (latest) writeStravaTokens({ ...latest, lastSyncAt: Math.floor(Date.now() / 1000) });
+                let added = 0;
+                update((state) => {
+                  const result = importCardioEntries(state, drafts);
+                  added = result.added;
+                  return result.snapshot;
+                });
+                setMessage(added ? `Strava added ${added} activities.` : 'Strava is up to date.');
+              } catch (error) {
+                setMessage(error instanceof Error ? error.message : 'Strava sync failed.');
+              }
+            }}
+          >
+            Sync Strava now
+          </button>
+        ) : null}
+        {readStravaTokens() ? (
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() => {
+              writeStravaTokens(null);
+              setStravaName('');
+              setMessage('Strava disconnected on this phone. The token was removed from this device.');
+            }}
+          >
+            Disconnect Strava
+          </button>
+        ) : null}
+      </section>
+      <section className="card">
         <h2>On this phone</h2>
         <p>
-          Training, meals, weigh-ins, and recovery stay in this browser ({localOnlySync.label}). Sync is not set up. Export a backup before you change phones.
+          Training, meals, weigh-ins, and recovery stay in this browser ({localOnlySync.label}). Strava tokens, if you connect, stay in this browser too. Export a backup before you change phones.
         </p>
         <button
           type="button"

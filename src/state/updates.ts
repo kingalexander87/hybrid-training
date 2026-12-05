@@ -3,7 +3,9 @@ import { uid, slug } from '../domain/ids';
 import type { FoodEntry, RecoveryLog, RecoveryTool, TrainingEvent, WeighIn } from '../domain/types';
 import type { AppSnapshot } from '../data/snapshotTypes';
 import { defaultNutrition } from '../domain/nutrition';
-import { mapSession, sessionFromPlan, touch, upsertSession, planFor } from './sessions';
+import { cardioMatchesPlan, dedupeCardio, toEntry, type CardioDraft } from '../domain/cardioImport';
+import { equipmentForDate } from '../domain/profiles';
+import { adaptSessionToEquipment, mapSession, sessionFromPlan, sessionOn, touch, upsertSession, planFor } from './sessions';
 
 export function withLiftLogging(snapshot: AppSnapshot, liftLogging: boolean): AppSnapshot {
   return touch(snapshot, { settings: { ...snapshot.settings, liftLogging } });
@@ -14,7 +16,41 @@ export function withTheme(snapshot: AppSnapshot, theme: AppSnapshot['settings'][
 }
 
 export function withEquipment(snapshot: AppSnapshot, equipment: string[]): AppSnapshot {
-  return touch(snapshot, { settings: { ...snapshot.settings, equipment } });
+  const profiles = snapshot.settings.profiles.map((profile) =>
+    profile.id === snapshot.settings.activeProfileId ? { ...profile, equipment } : profile,
+  );
+  return touch(snapshot, { settings: { ...snapshot.settings, equipment, profiles } });
+}
+
+export function updateProfileEquipment(snapshot: AppSnapshot, profileId: string, equipment: string[]): AppSnapshot {
+  const profiles = snapshot.settings.profiles.map((profile) => (profile.id === profileId ? { ...profile, equipment } : profile));
+  const settings = {
+    ...snapshot.settings,
+    profiles,
+    equipment: snapshot.settings.activeProfileId === profileId ? equipment : snapshot.settings.equipment,
+  };
+  return touch(snapshot, { settings });
+}
+
+export function renameProfile(snapshot: AppSnapshot, profileId: string, name: string): AppSnapshot {
+  const profiles = snapshot.settings.profiles.map((profile) => (profile.id === profileId ? { ...profile, name } : profile));
+  return touch(snapshot, { settings: { ...snapshot.settings, profiles } });
+}
+
+/** Switch the gym for one day and swap exercises that location can't do. */
+export function setDayLocation(snapshot: AppSnapshot, date: string, profileId: string): AppSnapshot {
+  const settings = { ...snapshot.settings, locationByDate: { ...snapshot.settings.locationByDate, [date]: profileId } };
+  const draft = { ...snapshot, settings };
+  const existing = sessionOn(draft, date);
+  if (!existing || existing.completed || existing.restedInstead) return touch(snapshot, { settings });
+  if (!existing.dirty) {
+    return touch(snapshot, { settings, sessions: snapshot.sessions.filter((session) => session.date !== date) });
+  }
+  const equipment = equipmentForDate(settings, date);
+  return touch(snapshot, {
+    settings,
+    sessions: snapshot.sessions.map((session) => (session.date === date ? adaptSessionToEquipment(session, equipment) : session)),
+  });
 }
 
 export function withCustomEquipment(snapshot: AppSnapshot, customEquipment: AppSnapshot['customEquipment']): AppSnapshot {
@@ -138,6 +174,31 @@ export function applyNutritionImport(snapshot: AppSnapshot, raw: unknown) {
   const result = mergeNutrition(snapshot.nutrition, raw);
   if (!result.ok) return { snapshot, result };
   return { snapshot: touch(snapshot, { nutrition: result.plan }), result };
+}
+
+export function importCardioEntries(snapshot: AppSnapshot, drafts: CardioDraft[]): { snapshot: AppSnapshot; added: number } {
+  const entries = drafts.map((draft) => toEntry(draft, uid()));
+  const cardioLog = dedupeCardio(snapshot.cardioLog ?? [], entries);
+  const added = cardioLog.length - (snapshot.cardioLog?.length ?? 0);
+  let next: AppSnapshot = { ...snapshot, cardioLog };
+  const known = new Set((snapshot.cardioLog ?? []).map((entry) => entry.externalId));
+  for (const entry of cardioLog) {
+    if (known.has(entry.externalId)) continue;
+    const plan = planFor(next, entry.date);
+    if (!cardioMatchesPlan(entry.activityType, plan.focus)) continue;
+    const existing = sessionOn(next, entry.date);
+    if (existing?.completed) continue;
+    const session = existing ?? sessionFromPlan(plan);
+    const label = entry.source === 'strava' ? 'Strava' : 'Garmin';
+    next = upsertSession(next, {
+      ...session,
+      completed: true,
+      completedAt: new Date().toISOString(),
+      dirty: true,
+      notes: session.notes || `${label}: ${entry.name}`,
+    });
+  }
+  return { snapshot: touch(next, { cardioLog }), added };
 }
 
 export function resetNutrition(snapshot: AppSnapshot): AppSnapshot {
