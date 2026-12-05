@@ -43,7 +43,7 @@ Logging, weigh-ins, meals, and events stay in that browser profile. Export a bac
 
 ## What’s in the app
 
-- **Today.** Opens on the ready session for the local day. The default week is push, legs, easy cardio, pull, a HYROX-style circuit, a longer easy run, and a short easy run or rest. Lifting is 3–4 × 8–12 with 1–2 reps in reserve.
+- **Workout.** Opens on the ready session for the local day. The default week is push, legs, easy cardio, pull, a HYROX-style circuit, a longer easy run, and a short easy run or rest. Lifting is 3–4 × 8–12 with 1–2 reps in reserve.
 - **Events.** Add a HYROX, running race, triathlon / 70.3, or other event. The week rebuilds by phase (base, build, specific, taper, race week) from the Monday of the current week versus the event date. Strength stays in the week. **Usual hybrid week** turns the event plan off.
 - **Session.** Big targets for one hand: swap an exercise for something his equipment can do, add a movement, notes, and mark the day complete. **Lift logging is off by default.** Turn it on in Settings to record sets, see last time, and get a nudge to add a rep before adding weight.
 - **Food.** 125 g protein (editable) with a running total, meal windows, daily checks, quick-add foods, a timed log, and Kira’s food rules. No calorie counting.
@@ -89,11 +89,11 @@ A full starter file is `examples/nutrition.json`. The same shape is shown in the
 
 `src/data/nutritionSource.ts` defines `NutritionSource` for a future remote `nutrition.json` URL. It returns null. Paste-import is the path that works now.
 
-Backup shape (`schemaVersion: 1`): `profile`, `settings` (including `liftLogging`, `theme`, `equipment`, `activeEventId`, `weekLayouts`, `defaultWeekOrder`), `customEquipment`, `nutrition`, `events`, `sessions`, `weighIns`, `foodLog`, `checks`, `recoveryTools`, `recoveryLogs`, `integrations`.
+Backup shape (`schemaVersion: 1`): `profile`, `settings` (including `liftLogging`, `theme`, `equipment`, `activeEventId`, `weekLayouts`, `defaultWeekOrder`), `customEquipment`, `customFoods`, `nutrition`, `events`, `sessions`, `weighIns`, `foodLog`, `checks`, `recoveryTools`, `recoveryLogs`, `integrations`.
 
 ## Equipment profiles
 
-**Big gym** is the default: barbells, a rack, cables, machines, a Smith machine, pull-up bar, sled, SkiErg, rower, assault bike, wall ball, sandbag, kettlebells, and a treadmill, plus the dumbbells, bench, leg press, and bike. **Apartment gym** is the leg press, dumbbells, bench, bike, and rower. Both lists are editable in Settings. On Today, the chips switch the gym for that day and swap any exercise the chosen room can’t do. The big-gym week is barbell bench, incline press, cable fly and laterals, cable pushdowns, pull-ups, lat pulldown, cable rows, squats, RDL, leg curl and extension, and a Friday of real HYROX stations (SkiErg, sled push, sled pull, burpee broad jumps, row, farmers, sandbag lunges, wall balls). Rower and SkiErg intervals are on the swap list for easy cardio and the short finishers.
+**Big gym** is the default: barbells, a rack, cables, machines, a Smith machine, pull-up bar, sled, SkiErg, rower, assault bike, wall ball, sandbag, kettlebells, and a treadmill, plus the dumbbells, bench, leg press, and bike. **Apartment gym** is the leg press, dumbbells, bench, bike, and rower. Both lists are editable in Settings. On Workout, the chips switch the gym for that day and swap any exercise the chosen room can’t do. The big-gym week is barbell bench, incline press, cable fly and laterals, cable pushdowns, pull-ups, lat pulldown, cable rows, squats, RDL, leg curl and extension, and a Friday of real HYROX stations (SkiErg, sled push, sled pull, burpee broad jumps, row, farmers, sandbag lunges, wall balls). Rower and SkiErg intervals are on the swap list for easy cardio and the short finishers.
 
 ## Garmin import
 
@@ -125,7 +125,7 @@ Every lift shows its work on the card: sets and reps (`4 × 6–10` or `3 × 12�
 
 ## Foldable screen
 
-The closed phone stays the single column. When the window is at least 600px wide and 520px tall (the inner display of a fold, or a large landscape window), Today puts the session list beside the exercise editor, Food puts the log beside the meal rules, and Weight and History give the chart and calendar the extra room. A short landscape phone stays one column. Folding or unfolding does not reset the workout: the same fields stay mounted, and a focused set keeps the keyboard. Layout uses the viewport and a CSS container on the app shell, not a device check. The manifest is `display: standalone` and `orientation: any`, so both screens can install it.
+The closed phone stays the single column, with the tabs along the bottom. When the window is at least 600px wide and 520px tall, Workout puts the session list beside the exercise editor, Food puts the log beside the gauge and quick add, and Weight and History give the chart and calendar the extra room. At about 700px wide and 500px tall, or when the viewport spans a vertical fold (`horizontal-viewport-segments: 2`), those tabs move to a rail on the right, sitting in the thumb’s reach with the safe-area inset. A short landscape phone stays one column. Folding or unfolding does not reset the workout: the same fields stay mounted, and a focused set keeps the keyboard. Layout uses the viewport and a CSS container on the app shell, not a device check. The manifest is `display: standalone` and `orientation: any`, so both screens can install it.
 
 ## Preview demo
 

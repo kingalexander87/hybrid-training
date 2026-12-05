@@ -3,6 +3,7 @@ import { defaultNutrition } from '../domain/nutrition';
 import type {
   AppSnapshot,
   CustomEquipment,
+  CustomFood,
   DailyCheck,
   FoodEntry,
   NutritionPlan,
@@ -71,6 +72,7 @@ export function seedSnapshot(): AppSnapshot {
     ],
     recoveryLogs: [],
     cardioLog: [],
+    customFoods: [],
     integrations: { sync: 'local', nutritionFeed: 'manual' },
   };
 }
@@ -119,6 +121,7 @@ export function normalize(input: AppSnapshot): AppSnapshot {
     recoveryTools: Array.isArray(input.recoveryTools) && input.recoveryTools.length > 0 ? input.recoveryTools.filter(isTool) : seed.recoveryTools,
     recoveryLogs: Array.isArray(input.recoveryLogs) ? input.recoveryLogs.filter(isRecovery) : [],
     cardioLog: Array.isArray(input.cardioLog) ? input.cardioLog.filter(isCardio) : [],
+    customFoods: Array.isArray(input.customFoods) ? input.customFoods.filter(isCustomFood) : [],
     integrations: { sync: 'local', nutritionFeed: 'manual' },
     demo: input.demo === true,
   };
@@ -161,6 +164,10 @@ function isTool(value: RecoveryTool): boolean {
 
 function isRecovery(value: RecoveryLog): boolean {
   return Boolean(value && typeof value.id === 'string' && typeof value.date === 'string');
+}
+
+function isCustomFood(value: CustomFood): boolean {
+  return Boolean(value && typeof value.id === 'string' && typeof value.name === 'string' && typeof value.proteinG === 'number');
 }
 
 function isCardio(value: { id?: string; date?: string; externalId?: string }): boolean {

@@ -1,3 +1,5 @@
+import type { FoodTag, ServingUnit } from './foodCatalog';
+
 export type ThemeMode = 'system' | 'dark' | 'light';
 
 export type EventType = 'hyrox' | 'running' | 'triathlon' | 'other';
@@ -195,7 +197,7 @@ export interface WeighIn {
   note: string;
 }
 
-export type CardioSource = 'garmin-csv' | 'garmin-gpx' | 'garmin-fit' | 'strava';
+export type CardioSource = 'garmin-csv' | 'garmin-gpx' | 'garmin-fit' | 'strava' | 'quick-log';
 
 export interface CardioEntry {
   id: string;
@@ -223,6 +225,17 @@ export interface QuickFood {
   proteinG: number;
   detail: string;
   group?: FoodGroup;
+}
+
+/** A food Alex corrected or added. Protein is for one serving. */
+export interface CustomFood {
+  id: string;
+  name: string;
+  proteinG: number;
+  servingAmount: number;
+  servingUnit: ServingUnit;
+  servingLabel: string;
+  tags: FoodTag[];
 }
 
 export interface MealWindow {

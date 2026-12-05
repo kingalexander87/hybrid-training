@@ -1,11 +1,13 @@
 import { mergeNutrition } from '../domain/nutrition';
 import { uid, slug } from '../domain/ids';
-import type { FoodEntry, RecoveryLog, RecoveryTool, TrainingEvent, WeighIn } from '../domain/types';
+import type { CustomFood, FoodEntry, RecoveryLog, RecoveryTool, SessionExercise, SessionRecord, TrainingEvent, WeighIn } from '../domain/types';
+import { MOVEMENTS } from '../domain/library';
+import { habitHints, type ParsedLift, type QuickParse } from '../domain/quickLog';
 import type { AppSnapshot } from '../data/snapshotTypes';
 import { defaultNutrition } from '../domain/nutrition';
 import { cardioMatchesPlan, dedupeCardio, toEntry, type CardioDraft } from '../domain/cardioImport';
 import { equipmentForDate } from '../domain/profiles';
-import { adaptSessionToEquipment, mapSession, sessionFromPlan, sessionOn, touch, upsertSession, planFor } from './sessions';
+import { adaptSessionToEquipment, ensureSession, mapSession, sessionFromPlan, sessionOn, touch, upsertSession, planFor } from './sessions';
 
 export function withLiftLogging(snapshot: AppSnapshot, liftLogging: boolean): AppSnapshot {
   return touch(snapshot, { settings: { ...snapshot.settings, liftLogging } });
@@ -199,6 +201,164 @@ export function importCardioEntries(snapshot: AppSnapshot, drafts: CardioDraft[]
     });
   }
   return { snapshot: touch(next, { cardioLog }), added };
+}
+
+export function applyQuickLog(snapshot: AppSnapshot, date: string, draft: QuickParse, time: string): AppSnapshot {
+  if (draft.kind === 'food') return saveQuickFood(snapshot, date, draft, time);
+  if (draft.kind === 'workout') return saveQuickWorkout(snapshot, date, draft);
+  return snapshot;
+}
+
+function saveQuickFood(snapshot: AppSnapshot, date: string, draft: Extract<QuickParse, { kind: 'food' }>, time: string): AppSnapshot {
+  const entries: FoodEntry[] = draft.items.map((item) => ({
+    id: uid(),
+    date,
+    time,
+    name: item.name,
+    proteinG: item.proteinG,
+    mealSlot: draft.meal,
+  }));
+  let next = touch(snapshot, { foodLog: [...snapshot.foodLog, ...entries] });
+  const hints = habitHints(draft.items);
+  if (hints.fruitVeg || hints.proteinEach) {
+    next = setChecks(next, date, {
+      ...(hints.fruitVeg ? { fruitVeg: true } : {}),
+      ...(hints.proteinEach ? { proteinEach: true } : {}),
+    });
+  }
+  const customFoods = rememberFoods(next.customFoods ?? [], draft.items);
+  return touch(next, { customFoods });
+}
+
+function rememberFoods(existing: CustomFood[], items: Extract<QuickParse, { kind: 'food' }>['items']): CustomFood[] {
+  let next = existing;
+  for (const item of items) {
+    const perServing = item.multiplier > 0 ? Math.round(item.proteinG / item.multiplier) : item.proteinG;
+    const changed = item.unknown || perServing !== Math.round(item.baseProteinG);
+    if (!changed) continue;
+    const name = item.name.trim();
+    if (!name) continue;
+    const current = next.find((food) => food.name.toLowerCase() === name.toLowerCase());
+    const food: CustomFood = {
+      id: current?.id ?? `custom-${slug(name)}`,
+      name,
+      proteinG: perServing,
+      servingAmount: item.servingAmount,
+      servingUnit: item.servingUnit,
+      servingLabel: item.servingLabel,
+      tags: item.tags,
+    };
+    next = [...next.filter((entry) => entry.name.toLowerCase() !== name.toLowerCase()), food];
+  }
+  return next;
+}
+
+function saveQuickWorkout(snapshot: AppSnapshot, date: string, draft: Extract<QuickParse, { kind: 'workout' }>): AppSnapshot {
+  let next = snapshot;
+  if (draft.cardio) {
+    const distance = draft.cardio.distanceM == null ? 0 : Math.round(draft.cardio.distanceM);
+    const externalId = `quick-${date}-${slug(draft.cardio.name)}-${draft.cardio.durationSec}-${distance}`;
+    if (!(next.cardioLog ?? []).some((entry) => entry.externalId === externalId)) {
+      const entry = toEntry(
+        {
+          source: 'quick-log',
+          externalId,
+          activityType: draft.cardio.activityType,
+          name: draft.cardio.name,
+          date,
+          durationSec: draft.cardio.durationSec,
+          distanceM: draft.cardio.distanceM,
+          avgHr: null,
+          maxHr: null,
+          calories: null,
+        },
+        uid(),
+      );
+      next = touch(next, { cardioLog: [...(next.cardioLog ?? []), entry] });
+      const plan = planFor(next, date);
+      const existing = sessionOn(next, date);
+      if (cardioMatchesPlan(entry.activityType, plan.focus) && !existing?.completed) {
+        const ensured = ensureSession(next, date);
+        next = upsertSession(ensured.snapshot, {
+          ...ensured.session,
+          completed: true,
+          completedAt: new Date().toISOString(),
+          dirty: true,
+          restedInstead: false,
+          notes: ensured.session.notes || `Quick log: ${draft.text}`,
+        });
+      }
+    }
+  }
+  if (draft.lifts.length === 0) return next;
+  const ensured = ensureSession(next, date);
+  let session = ensured.session;
+  for (const lift of draft.lifts) session = addLoggedLift(session, lift);
+  const onlyLogged = session.exercises.length === draft.lifts.length;
+  return upsertSession(ensured.snapshot, {
+    ...session,
+    dirty: true,
+    restedInstead: false,
+    rest: onlyLogged ? false : session.rest,
+    title: onlyLogged ? draft.title : session.title,
+    focus: onlyLogged ? 'strength' : session.focus,
+    completed: onlyLogged ? true : session.completed,
+    completedAt: onlyLogged ? new Date().toISOString() : session.completedAt,
+    notes: session.notes || `Quick log: ${draft.text}`,
+  });
+}
+
+function addLoggedLift(session: SessionRecord, lift: ParsedLift): SessionRecord {
+  const movement = findMovement(lift.name);
+  const sets = Array.from({ length: Math.max(1, lift.sets) }, () => ({
+    id: uid(),
+    reps: lift.reps,
+    weightLb: lift.weightLb,
+    minutes: null,
+    done: true,
+    touched: true,
+  }));
+  const index = session.exercises.findIndex((exercise) => {
+    const sameMovement = movement != null && exercise.movementId === movement.id;
+    const sameName = exercise.name.toLowerCase() === lift.name.toLowerCase() || (movement != null && exercise.name.toLowerCase() === movement.name.toLowerCase());
+    return sameMovement || sameName;
+  });
+  if (index >= 0) {
+    const current = session.exercises[index];
+    if (!current) return session;
+    const exercises = session.exercises.slice();
+    exercises[index] = { ...current, sets, repLabel: `${lift.sets} × ${lift.reps}` };
+    return { ...session, exercises };
+  }
+  const created: SessionExercise = {
+    id: uid(),
+    movementId: movement?.id ?? 'custom',
+    name: movement?.name ?? lift.name,
+    kind: movement?.kind ?? 'lift',
+    repLabel: `${lift.sets} × ${lift.reps}`,
+    repLow: lift.reps,
+    repHigh: lift.reps,
+    restSec: movement?.restSec ?? 90,
+    effort: '',
+    tags: [],
+    weightStep: movement?.weightStep ?? 5,
+    requires: movement?.requires ?? [],
+    alternatives: [],
+    notes: '',
+    sets,
+  };
+  return { ...session, exercises: [...session.exercises, created] };
+}
+
+function findMovement(name: string) {
+  const target = name.toLowerCase();
+  const exact = MOVEMENTS.find((movement) => movement.name.toLowerCase() === target);
+  if (exact) return exact;
+  if (target === 'rdl' || target === 'romanian deadlift') {
+    return MOVEMENTS.find((movement) => /barbell rdl/i.test(movement.name)) ?? MOVEMENTS.find((movement) => /rdl/i.test(movement.name));
+  }
+  if (target.length < 4) return undefined;
+  return MOVEMENTS.find((movement) => movement.name.toLowerCase().includes(target));
 }
 
 export function resetNutrition(snapshot: AppSnapshot): AppSnapshot {

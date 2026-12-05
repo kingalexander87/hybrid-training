@@ -7,6 +7,7 @@ import { addFood, addQuickFood, applyNutritionImport, deleteFood, deleteQuickFoo
 import { useStore } from '../state/Store';
 import { nowTime } from '../domain/dates';
 import { ProteinGauge } from './ProteinGauge';
+import { QuickLog } from './QuickLog';
 
 const SCHEMA = `{
   "proteinTargetG": 125,
@@ -136,6 +137,9 @@ export function NutritionScreen() {
           </button>
         </form>
       </section>
+      <QuickLog date={date} />
+      </div>
+      <div className="food-col">
       <section>
         <h2>Log</h2>
         {entries.length === 0 ? <p className="note">Nothing logged yet. Tap a food to add it with the current time.</p> : null}
@@ -157,15 +161,15 @@ export function NutritionScreen() {
           ))}
         </ul>
       </section>
-      </div>
-      <div className="food-col">
       <section className="card">
         <h2>Meal windows</h2>
         <ul className="windows">
           {snapshot.nutrition.mealWindows.map((window) => (
             <li key={window.id}>
-              <strong>{window.label}</strong>
-              <span className="muted">{window.time}</span>
+              <div className="window-head">
+                <strong>{window.label}</strong>
+                <span className="muted">{window.time}</span>
+              </div>
               <p>{window.guidance}</p>
             </li>
           ))}

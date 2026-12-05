@@ -21,6 +21,7 @@ import type { IntensityTag } from '../domain/types';
 import { prescription } from './format';
 import { useEditorFocus } from './editorFocus';
 import { NumberStepper, Sheet } from './ui';
+import { QuickLog } from './QuickLog';
 
 export function SessionScreen({ date, showBack = true }: { date: string; showBack?: boolean }) {
   const { snapshot, update, back } = useStore();
@@ -76,6 +77,7 @@ export function SessionScreen({ date, showBack = true }: { date: string; showBac
           {formatDay(date)} · {elapsed}
         </p>
       </header>
+      <QuickLog date={date} />
       <h1>{session.title}</h1>
       <p className="lede">{session.summary}</p>
       {session.guidance ? <p className="guidance">{session.guidance}</p> : null}

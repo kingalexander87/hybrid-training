@@ -94,7 +94,7 @@ export function SettingsScreen() {
       </section>
       <section className="card">
         <h2>Equipment profiles</h2>
-        <p>Big gym is the commercial floor. Apartment gym is the leg press, dumbbells, bench, bike, and rower. Edit either list. Today’s screen picks which one a session uses.</p>
+        <p>Big gym is the commercial floor. Apartment gym is the leg press, dumbbells, bench, bike, and rower. Edit either list. The Workout screen picks which one a session uses.</p>
         <div className="chips">
           {snapshot.settings.profiles.map((item) => (
             <button key={item.id} type="button" className={item.id === gym?.id ? 'chip on' : 'chip'} onClick={() => setEditingProfileId(item.id)}>

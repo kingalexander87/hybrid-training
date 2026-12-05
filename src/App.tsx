@@ -59,7 +59,7 @@ export default function App() {
         {screen.name === 'recovery' ? <RecoveryScreen /> : null}
         {screen.name === 'settings' ? <SettingsScreen /> : null}
       </main>
-      {screen.name === 'session' ? null : <Nav />}
+      <Nav />
     </div>
   );
 }
