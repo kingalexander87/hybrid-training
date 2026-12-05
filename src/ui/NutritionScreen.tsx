@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { addDays, formatLong, todayISO } from '../domain/dates';
+import { addDays, formatDay, todayISO } from '../domain/dates';
 import { fuelingNote, proteinSum } from '../domain/nutrition';
 import { classifyImport } from '../data/snapshot';
 import { planFor } from '../state/sessions';
 import { addFood, addQuickFood, applyNutritionImport, deleteFood, deleteQuickFood, resetNutrition, setChecks, setProteinTarget, updateFoodTime } from '../state/updates';
 import { useStore } from '../state/Store';
 import { nowTime } from '../domain/dates';
+import { ProteinGauge } from './ProteinGauge';
 
 const SCHEMA = `{
   "proteinTargetG": 125,
@@ -34,7 +35,6 @@ export function NutritionScreen() {
   const entries = snapshot.foodLog.filter((entry) => entry.date === date).sort((a, b) => a.time.localeCompare(b.time));
   const total = proteinSum(entries);
   const target = snapshot.nutrition.proteinTargetG;
-  const pct = target <= 0 ? 0 : Math.min(100, Math.round((total / target) * 100));
   const checks = snapshot.checks.find((item) => item.date === date) ?? { date, fruitVeg: false, proteinEach: false, stoppedEarly: false };
   const plan = planFor(snapshot, today);
   const fueling = fuelingNote(plan.phase, Boolean(snapshot.settings.activeEventId) && plan.phase !== 'after');
@@ -52,18 +52,12 @@ export function NutritionScreen() {
         <button type="button" className="btn ghost" aria-label="Previous day" onClick={() => setDate((value) => addDays(value, -1))}>
           ‹
         </button>
-        <h1>{date === today ? 'Today' : formatLong(date)}</h1>
+        <h1>{formatDay(date)}</h1>
         <button type="button" className="btn ghost" aria-label="Next day" disabled={date >= today} onClick={() => setDate((value) => addDays(value, 1))}>
           ›
         </button>
       </div>
-      <p className="protein" aria-live="polite">
-        <strong>{total}</strong>
-        <span> / {target} g protein</span>
-      </p>
-      <div className="bar" aria-hidden="true">
-        <span style={{ width: `${pct}%` }} />
-      </div>
+      <ProteinGauge grams={total} target={target} />
       <label className="field inline">
         <span>Daily protein target</span>
         <Numberish value={target} onChange={(value) => update((state) => setProteinTarget(state, value))} />

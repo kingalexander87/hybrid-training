@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { formatShort, todayISO } from '../domain/dates';
+import { formatDay, todayISO } from '../domain/dates';
 import { sevenDayAverages } from '../domain/stats';
 import { addWeighIn, deleteWeighIn } from '../state/updates';
 import { useStore } from '../state/Store';
@@ -59,7 +59,7 @@ export function WeightScreen() {
             <span>
               <strong>{item.weightLb.toFixed(1)} lb</strong>
               <small>
-                {formatShort(item.date)}
+                {formatDay(item.date)}
                 {item.note ? ` · ${item.note}` : ''}
               </small>
             </span>
@@ -112,7 +112,7 @@ function Trend({ points }: { points: { date: string; weightLb: number; average: 
       </svg>
       <figcaption>
         Dots are weigh-ins. The line is the 7-day average
-        {points.length < 7 ? ', using the days you have so far' : ''}. {points[0].date} to {points[points.length - 1].date}.
+        {points.length < 7 ? ', using the days you have so far' : ''}. {formatDay(points[0].date)} to {formatDay(points[points.length - 1].date)}.
       </figcaption>
     </figure>
   );

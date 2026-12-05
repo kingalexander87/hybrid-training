@@ -37,12 +37,17 @@ export function weekdayIndex(iso: string): number {
   return parseISO(iso).getDay();
 }
 
-export function formatLong(iso: string): string {
-  return parseISO(iso).toLocaleDateString(undefined, {
-    weekday: 'long',
+/** `Tue, Dec 8` */
+export function formatDay(iso: string): string {
+  return parseISO(iso).toLocaleDateString('en-US', {
+    weekday: 'short',
     month: 'short',
     day: 'numeric',
   });
+}
+
+export function formatLong(iso: string): string {
+  return formatDay(iso);
 }
 
 export function formatShort(iso: string): string {

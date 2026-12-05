@@ -3,7 +3,9 @@ import { uid } from '../domain/ids';
 import { equipmentFits, MOVEMENTS, movementById } from '../domain/library';
 import { equipmentForDate } from '../domain/profiles';
 import { lastLift } from '../domain/overload';
+import { diffDays } from '../domain/dates';
 import { buildDayPlan } from '../domain/plan';
+import { sourceDateFor } from '../domain/weekOrder';
 import type { DayPlan, PlannedExercise, SessionExercise, SessionRecord, SetLog, SwapOption, TrainingEvent } from '../domain/types';
 
 export function activeEventOf(snapshot: AppSnapshot): TrainingEvent | null {
@@ -13,11 +15,14 @@ export function activeEventOf(snapshot: AppSnapshot): TrainingEvent | null {
 }
 
 export function planFor(snapshot: AppSnapshot, date: string): DayPlan {
-  return buildDayPlan({
-    date,
+  const source = sourceDateFor(snapshot.settings, date);
+  const event = activeEventOf(snapshot);
+  const plan = buildDayPlan({
+    date: source,
     equipment: equipmentForDate(snapshot.settings, date),
-    event: activeEventOf(snapshot),
+    event,
   });
+  return { ...plan, date, daysOut: event ? diffDays(date, event.date) : null };
 }
 
 export function sessionOn(snapshot: AppSnapshot, date: string): SessionRecord | undefined {

@@ -41,6 +41,9 @@ export interface Settings {
   activeProfileId: string;
   /** Per-session gym. Key is YYYY-MM-DD. */
   locationByDate: Record<string, string>;
+  /** Source weekday offset shown on each weekday. 0 is Monday. */
+  defaultWeekOrder: number[];
+  weekLayouts: { weekOf: string; order: number[] }[];
   /** Vercel origin for Strava token routes. Empty means same origin, then none. */
   apiBase: string;
   /** Public Strava client id. The secret never lives here. */
