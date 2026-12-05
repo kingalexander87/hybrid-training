@@ -1,4 +1,4 @@
-import type { ExerciseKind, SwapOption } from './types';
+import type { ExerciseKind, IntensityTag, SwapOption } from './types';
 
 export interface Movement {
   id: string;
@@ -9,6 +9,11 @@ export interface Movement {
   repLow?: number;
   repHigh?: number;
   rir?: string;
+  restSec?: number;
+  tempo?: string;
+  effort?: string;
+  tags?: IntensityTag[];
+  supersetPartner?: string;
   requires: string[];
   weightStep: number;
   coaching?: string;
@@ -35,7 +40,7 @@ function swap(
 
 const liftAlt = { repLow: 8, repHigh: 12, rir: '1–2' };
 
-export const MOVEMENTS: Movement[] = [
+const RAW_MOVEMENTS: Movement[] = [
   {
     id: 'db-bench',
     name: 'Dumbbell bench press',
@@ -460,6 +465,46 @@ export const MOVEMENTS: Movement[] = [
     ],
   },
 ];
+
+const PRESCRIBE: Record<string, Partial<Movement>> = {
+  'db-bench': { sets: 4, repLow: 6, repHigh: 10, restSec: 120, tempo: '3-1-1', effort: 'RIR 1–2', rir: '1–2' },
+  'incline-db': { sets: 3, repLow: 8, repHigh: 10, restSec: 90, tempo: '3-1-1', effort: 'RIR 1–2', rir: '1–2' },
+  'seated-press': { sets: 3, repLow: 6, repHigh: 10, restSec: 90, effort: 'RIR 1–2', rir: '1–2' },
+  'lateral-raise': { sets: 3, repLow: 12, repHigh: 15, restSec: 60, effort: 'Drop set on the last set', rir: undefined, tags: ['drop-set'] },
+  triceps: { sets: 3, repLow: 12, repHigh: 15, restSec: 60, effort: 'Last set to failure', rir: undefined, tags: ['failure', 'superset'], supersetPartner: 'leg-raise' },
+  'leg-raise': { sets: 3, repLow: 12, repHigh: 15, restSec: 45, effort: 'Smooth reps', tags: ['superset'], supersetPartner: 'triceps' },
+  'dead-bug': { sets: 3, repLow: 8, repHigh: 12, restSec: 45, effort: 'Smooth reps', tags: ['superset'], supersetPartner: 'curl' },
+  'one-arm-row': { sets: 4, repLow: 6, repHigh: 10, restSec: 120, tempo: '3-1-1', effort: 'RIR 1–2', rir: '1–2' },
+  'chest-row': { sets: 3, repLow: 8, repHigh: 10, restSec: 90, effort: 'RIR 1–2', rir: '1–2' },
+  pullover: { sets: 3, repLow: 8, repHigh: 12, restSec: 90, effort: 'RIR 1–2', rir: '1–2' },
+  'rear-delt': { sets: 3, repLow: 12, repHigh: 15, restSec: 60, effort: 'RIR 1–2', rir: '1–2' },
+  curl: { sets: 3, repLow: 12, repHigh: 15, restSec: 60, effort: 'Last set to failure', rir: undefined, tags: ['failure', 'superset'], supersetPartner: 'dead-bug' },
+  'leg-press': { sets: 4, repLow: 6, repHigh: 10, restSec: 120, effort: 'RIR 1–2', rir: '1–2' },
+  rdl: { sets: 3, repLow: 6, repHigh: 10, restSec: 120, tempo: '3-1-1', effort: 'RIR 1–2', rir: '1–2' },
+  bulgarian: { sets: 3, repLow: 6, repHigh: 10, restSec: 90, effort: 'RIR 1–2', rir: '1–2' },
+  lunge: { sets: 3, repLow: 8, repHigh: 10, restSec: 90, effort: 'RIR 1–2', rir: '1–2' },
+  calf: { sets: 3, repLow: 12, repHigh: 15, restSec: 60, effort: 'Drop set on the last set', tags: ['drop-set'] },
+  thruster: { sets: 5, repLow: 8, repHigh: 12, restSec: 0, effort: 'Start each minute', tags: ['emom'] },
+  farmer: { restSec: 0, effort: 'Start each minute', tags: ['emom'] },
+  burpee: { sets: 5, repLow: 8, repHigh: 12, restSec: 0, effort: 'As many as are clean', tags: ['emom', 'amrap'] },
+  'bike-intervals': { restSec: 90, effort: '30s hard / 90s easy' },
+  'bike-sprint': { restSec: 0, effort: 'Hard, then rest the rest of the minute', tags: ['emom'] },
+};
+
+function prescribe(movement: Movement): Movement {
+  const extra = PRESCRIBE[movement.id] ?? {};
+  const next: Movement = { ...movement, ...extra, tags: extra.tags ?? movement.tags ?? [] };
+  next.restSec = next.restSec ?? (next.kind === 'cardio' || next.kind === 'carry' ? 60 : 90);
+  next.effort = next.effort ?? (next.rir ? `RIR ${next.rir}` : '');
+  if (extra.repLow != null && extra.repHigh != null) {
+    const range = extra.repLow === extra.repHigh ? String(extra.repLow) : `${extra.repLow}–${extra.repHigh}`;
+    const suffix = /each leg/i.test(movement.repLabel) ? ' each leg' : /each side/i.test(movement.repLabel) ? ' each side' : '';
+    next.repLabel = `${range}${suffix}`;
+  }
+  return next;
+}
+
+export const MOVEMENTS: Movement[] = RAW_MOVEMENTS.map(prescribe);
 
 const byId = new Map(MOVEMENTS.map((movement) => [movement.id, movement]));
 

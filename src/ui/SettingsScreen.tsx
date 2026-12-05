@@ -9,12 +9,14 @@ import { equipmentLabel } from './format';
 import { Switch } from './ui';
 
 export function SettingsScreen() {
-  const { snapshot, update, back } = useStore();
+  const { snapshot, update, back, loadDemo, clearDemo } = useStore();
   const [raw, setRaw] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const [confirmReplace, setConfirmReplace] = useState(false);
   const [confirmNutrition, setConfirmNutrition] = useState(false);
   const [gear, setGear] = useState('');
+  const [confirmDemo, setConfirmDemo] = useState(false);
+  const [confirmClearDemo, setConfirmClearDemo] = useState(false);
   const profile = snapshot.profile;
 
   const owned = new Set(snapshot.settings.equipment);
@@ -32,6 +34,49 @@ export function SettingsScreen() {
         Back
       </button>
       <h1>Settings</h1>
+      <section className="card demo-card">
+        <h2>Preview demo</h2>
+        <p>
+          Load sample sessions, meals, weigh-ins, and a HYROX date so you can look around before anything is live. Demo data replaces only what is on screen. Your real logs are set aside and come back when you clear the demo. The two are never combined.
+        </p>
+        {snapshot.demo ? <p className="banner">Demo data is showing. Edits here stay in the preview.</p> : <p className="note">Real data is showing.</p>}
+        <button
+          type="button"
+          className="btn primary"
+          disabled={snapshot.demo}
+          onClick={() => {
+            if (snapshot.demo) return;
+            if (!confirmDemo) {
+              setConfirmDemo(true);
+              setConfirmClearDemo(false);
+              return;
+            }
+            loadDemo();
+            setConfirmDemo(false);
+            setMessage('Demo data is on. Your real logs are parked on this phone.');
+          }}
+        >
+          {snapshot.demo ? 'Demo data is loaded' : confirmDemo ? 'Replace the screen with demo data' : 'Load demo data'}
+        </button>
+        <button
+          type="button"
+          className="btn ghost"
+          disabled={!snapshot.demo && !confirmClearDemo}
+          onClick={() => {
+            if (!snapshot.demo) return;
+            if (!confirmClearDemo) {
+              setConfirmClearDemo(true);
+              setConfirmDemo(false);
+              return;
+            }
+            clearDemo();
+            setConfirmClearDemo(false);
+            setMessage('Demo cleared. Your real logs are back.');
+          }}
+        >
+          {confirmClearDemo ? 'Restore my real logs' : 'Clear demo data'}
+        </button>
+      </section>
       <section className="card">
         <h2>Lift logging</h2>
         <Switch

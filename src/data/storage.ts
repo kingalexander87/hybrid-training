@@ -3,6 +3,8 @@ import { unsetNutritionSource } from './nutritionSource';
 import { CORRUPT_KEY, STORAGE_KEY, parseSnapshot, seedSnapshot } from './snapshot';
 import type { AppSnapshot } from './snapshotTypes';
 
+export const REAL_BACKUP_KEY = 'hybrid-training-real';
+
 const DB_NAME = 'hybrid-training';
 const STORE = 'kv';
 const IDB_KEY = 'snapshot';
@@ -33,6 +35,27 @@ export function loadSnapshotSync(): LoadResult {
       corrupt: false,
       persistError: 'This browser isn’t keeping storage. The app will forget changes when you close it.',
     };
+  }
+}
+
+export function parkRealSnapshot(snapshot: AppSnapshot): void {
+  if (snapshot.demo) return;
+  localStorage.setItem(REAL_BACKUP_KEY, JSON.stringify(snapshot));
+}
+
+export function takeParkedSnapshot(): AppSnapshot | null {
+  let raw: string | null = null;
+  try {
+    raw = localStorage.getItem(REAL_BACKUP_KEY);
+    localStorage.removeItem(REAL_BACKUP_KEY);
+  } catch {
+    return null;
+  }
+  if (!raw) return null;
+  try {
+    return parseSnapshot(JSON.parse(raw));
+  } catch {
+    return null;
   }
 }
 

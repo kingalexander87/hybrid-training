@@ -1,6 +1,7 @@
 import { addDays, daysOutLabel, diffDays, mondayOf, parseISO } from './dates';
 import { equipmentFits, movementById } from './library';
-import type { DayPlan, EventType, Focus, Phase, PlannedExercise, SwapOption, TrainingEvent } from './types';
+import { tuneForPhase } from './prescription';
+import type { DayPlan, EventType, Focus, IntensityTag, Phase, PlannedExercise, SwapOption, TrainingEvent } from './types';
 import { isStrengthFocus } from './types';
 
 /**
@@ -31,6 +32,12 @@ interface Block {
   sets?: number;
   repLabel?: string;
   notes?: string;
+  repLow?: number;
+  repHigh?: number;
+  restSec?: number;
+  tempo?: string;
+  effort?: string;
+  tags?: IntensityTag[];
 }
 
 interface DayDef {
@@ -80,12 +87,13 @@ const LEGS = ['leg-press', 'rdl', 'bulgarian', 'lunge', 'calf', 'leg-raise'];
 const LEGS_SHORT = ['leg-press', 'rdl', 'lunge', 'calf'];
 
 function hyroxBlocks(rounds: number): Block[] {
+  const emom = { tags: ['emom'] as IntensityTag[], effort: 'Start each minute', restSec: 0 };
   return [
-    { movement: 'thruster', sets: rounds },
-    { movement: 'farmer', sets: rounds },
-    { movement: 'lunge', sets: rounds, repLabel: '10 each leg' },
-    { movement: 'burpee', sets: rounds },
-    { movement: 'bike-sprint', sets: rounds },
+    { movement: 'thruster', sets: rounds, ...emom },
+    { movement: 'farmer', sets: rounds, ...emom },
+    { movement: 'lunge', sets: rounds, repLabel: '10 each leg', repLow: 10, repHigh: 10, ...emom },
+    { movement: 'burpee', sets: rounds, ...emom, tags: ['emom', 'amrap'] },
+    { movement: 'bike-sprint', sets: rounds, ...emom },
   ];
 }
 
@@ -97,7 +105,7 @@ function circuit(
   return day(weekday, 'HYROX circuit', 'hybrid', summary, hyroxBlocks(rounds), {
     style: 'rounds',
     rounds,
-    guidance: 'Move through the stations. Rest as you need. Stop a round early if form fades. No sled or rower here — carries, lunges, thrusters, burpees, and the bike cover the work.',
+    guidance: 'EMOM: start each station at the top of the minute and rest with what’s left. Stop a round early if form fades. No sled or rower here — carries, lunges, thrusters, burpees, and the bike cover the work.',
   });
 }
 
@@ -448,9 +456,14 @@ function realizeExercise(block: Block, index: number, date: string, equipment: s
     kind: movement.kind,
     sets,
     repLabel: block.repLabel ?? movement.repLabel,
-    repLow: movement.repLow,
-    repHigh: movement.repHigh,
+    repLow: block.repLow ?? movement.repLow,
+    repHigh: block.repHigh ?? movement.repHigh,
     rir: movement.rir,
+    restSec: block.restSec ?? movement.restSec ?? 90,
+    tempo: block.tempo ?? movement.tempo,
+    effort: block.effort ?? movement.effort ?? '',
+    tags: block.tags ?? movement.tags ?? [],
+    supersetPartner: block.tags ? (block.tags.includes('superset') ? movement.supersetPartner : undefined) : movement.supersetPartner,
     weightStep: movement.weightStep,
     requires: movement.requires,
     coaching: block.notes ?? movement.coaching,
@@ -470,6 +483,10 @@ function realizeExercise(block: Block, index: number, date: string, equipment: s
     repLow: base.repLow,
     repHigh: base.repHigh,
     rir: base.rir,
+    restSec: base.restSec,
+    tempo: base.tempo,
+    effort: base.effort,
+    tags: base.tags,
   };
   return {
     ...base,
@@ -481,6 +498,11 @@ function realizeExercise(block: Block, index: number, date: string, equipment: s
     repLow: replacement.repLow,
     repHigh: replacement.repHigh,
     rir: replacement.rir,
+    restSec: replacement.restSec ?? base.restSec,
+    tempo: replacement.tempo,
+    effort: replacement.effort ?? base.effort,
+    tags: replacement.tags ?? [],
+    supersetPartner: undefined,
     swappedFrom: base.name,
     alternatives: [original, ...base.alternatives.filter((option) => option.name !== replacement.name)],
   };
@@ -507,13 +529,21 @@ function topUpStrength(defs: DayDef[]): DayDef[] {
   });
 }
 
+function linkSupersets(exercises: PlannedExercise[]): PlannedExercise[] {
+  const byMovement = new Map(exercises.map((exercise) => [exercise.movementId, exercise]));
+  return exercises.map((exercise) => {
+    if (!exercise.tags.includes('superset') || !exercise.supersetPartner) return { ...exercise, supersetWith: undefined };
+    return { ...exercise, supersetWith: byMovement.get(exercise.supersetPartner)?.id };
+  });
+}
+
 function planKey(plan: Omit<DayPlan, 'planKey'>): string {
   return JSON.stringify({
     t: plan.title,
     f: plan.focus,
     p: plan.phase,
     e: plan.eventId,
-    x: plan.exercises.map((exercise) => [exercise.name, exercise.sets, exercise.repLabel]),
+    x: plan.exercises.map((exercise) => [exercise.name, exercise.sets, exercise.repLabel, exercise.restSec, exercise.effort, exercise.tags]),
   });
 }
 
@@ -532,7 +562,9 @@ export function buildDayPlan(input: PlanInput): DayPlan {
   const weekday = parseISO(input.date).getDay();
   const def = defs.find((item) => item.weekday === weekday) ?? defs[0];
   const equipment = [...input.equipment];
-  const exercises = def.blocks.map((block, index) => realizeExercise(block, index, input.date, equipment, def.rounds, def.style));
+  const realized = def.blocks.map((block, index) => realizeExercise(block, index, input.date, equipment, def.rounds, def.style));
+  const tuned = realized.map((exercise) => tuneForPhase(exercise, phase));
+  const exercises = linkSupersets(tuned);
   const daysOut = input.event ? diffDays(input.date, input.event.date) : null;
   const showBanner = Boolean(input.event && phase && (phase !== 'after' || (daysOut != null && daysOut >= -14)));
   const draft: Omit<DayPlan, 'planKey'> = {

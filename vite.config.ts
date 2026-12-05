@@ -18,6 +18,7 @@ export default defineConfig({
         theme_color: '#12110f',
         background_color: '#12110f',
         display: 'standalone',
+        orientation: 'any',
         start_url: '/hybrid-training/',
         scope: '/hybrid-training/',
         lang: 'en',

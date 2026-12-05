@@ -104,6 +104,7 @@ export function normalize(input: AppSnapshot): AppSnapshot {
     recoveryTools: Array.isArray(input.recoveryTools) && input.recoveryTools.length > 0 ? input.recoveryTools.filter(isTool) : seed.recoveryTools,
     recoveryLogs: Array.isArray(input.recoveryLogs) ? input.recoveryLogs.filter(isRecovery) : [],
     integrations: { sync: 'local', nutritionFeed: 'manual' },
+    demo: input.demo === true,
   };
 }
 

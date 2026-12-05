@@ -45,7 +45,9 @@ export function NutritionScreen() {
   ] as const;
 
   return (
-    <div className="screen">
+    <div className="screen food-screen">
+      <div className="food-split">
+      <div className="food-col">
       <div className="pager">
         <button type="button" className="btn ghost" aria-label="Previous day" onClick={() => setDate((value) => addDays(value, -1))}>
           ‹
@@ -161,6 +163,8 @@ export function NutritionScreen() {
           ))}
         </ul>
       </section>
+      </div>
+      <div className="food-col">
       <section className="card">
         <h2>Meal windows</h2>
         <ul className="windows">
@@ -243,6 +247,8 @@ export function NutritionScreen() {
           {confirmReset ? 'Confirm reset' : 'Reset to starter plan'}
         </button>
       </section>
+      </div>
+      </div>
     </div>
   );
 }

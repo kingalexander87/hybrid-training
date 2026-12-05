@@ -18,6 +18,7 @@ export function WeightScreen() {
     <div className="screen">
       <h1>Weight</h1>
       <p className="lede">A trend of weigh-ins. The line is a 7-day average of the days you’ve logged.</p>
+      <div className="weight-split">
       <form
         className="card"
         onSubmit={(event) => {
@@ -50,6 +51,7 @@ export function WeightScreen() {
         </button>
         {error ? <p className="note">{error}</p> : null}
       </form>
+      <div className="weight-chart">
       <Trend points={points} />
       <ul className="log">
         {recent.map((item) => (
@@ -76,6 +78,8 @@ export function WeightScreen() {
           </li>
         ))}
       </ul>
+      </div>
+      </div>
     </div>
   );
 }

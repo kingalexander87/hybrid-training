@@ -20,6 +20,8 @@ export type Focus =
 
 export type ExerciseKind = 'lift' | 'cardio' | 'core' | 'carry';
 
+export type IntensityTag = 'drop-set' | 'failure' | 'amrap' | 'superset' | 'rest-pause' | 'myo-reps' | 'emom';
+
 export type SessionStyle = 'sets' | 'rounds';
 
 export interface Profile {
@@ -60,6 +62,10 @@ export interface SwapOption {
   repLow?: number;
   repHigh?: number;
   rir?: string;
+  restSec?: number;
+  tempo?: string;
+  effort?: string;
+  tags?: IntensityTag[];
 }
 
 export interface PlannedExercise {
@@ -72,6 +78,13 @@ export interface PlannedExercise {
   repLow?: number;
   repHigh?: number;
   rir?: string;
+  restSec: number;
+  tempo?: string;
+  effort: string;
+  tags: IntensityTag[];
+  /** Movement id of the superset partner, resolved to supersetWith after the day is built. */
+  supersetPartner?: string;
+  supersetWith?: string;
   weightStep: number;
   requires: string[];
   coaching?: string;
@@ -120,6 +133,11 @@ export interface SessionExercise {
   repLow?: number;
   repHigh?: number;
   rir?: string;
+  restSec: number;
+  tempo?: string;
+  effort: string;
+  tags: IntensityTag[];
+  supersetWith?: string;
   weightStep: number;
   requires: string[];
   coaching?: string;

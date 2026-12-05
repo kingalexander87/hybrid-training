@@ -29,6 +29,8 @@ export function HistoryScreen() {
     <div className="screen">
       <h1>History</h1>
       <p className="streak-lg">{streakLabel(streak)}</p>
+      <div className="history-split">
+      <div className="history-col">
       <p className="note">Completed sessions count. Planned rest and optional easy days don’t break it. A missed training day does.</p>
       <section className="card volume">
         <h2>This week</h2>
@@ -45,6 +47,8 @@ export function HistoryScreen() {
           </p>
         ) : null}
       </section>
+      </div>
+      <div className="history-col">
       <div className="pager">
         <button type="button" className="btn ghost" aria-label="Previous month" onClick={() => setCursor((value) => shiftMonth(value, -1))}>
           ‹
@@ -71,6 +75,8 @@ export function HistoryScreen() {
         )}
       </div>
       <p className="note">Filled days are done. A ring is today. Hollow days are missed training days after you started logging.</p>
+      </div>
+      </div>
     </div>
   );
 }

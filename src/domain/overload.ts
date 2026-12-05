@@ -9,35 +9,36 @@ export interface OverloadCue {
   cue: string;
 }
 
-export function overloadCue(sets: LoggedSet[], repHigh: number, step: number): OverloadCue | null {
+export function overloadCue(
+  sets: LoggedSet[],
+  range: { repLow?: number; repHigh: number; step: number; lastSetToFailure?: boolean },
+): OverloadCue | null {
   const done = sets.filter((set) => set.done && set.reps != null);
   if (done.length === 0) return null;
-  const reps = done.map((set) => set.reps as number);
-  const weights = done.map((set) => set.weightLb);
+  const judged = range.lastSetToFailure && done.length > 1 ? done.slice(0, -1) : done;
+  const reps = judged.map((set) => set.reps as number);
+  const weights = judged.map((set) => set.weightLb);
   const uniform = weights.every((weight) => weight != null && weight === weights[0]);
   const weight = uniform ? weights[0] : null;
-  const repText = reps.join(', ');
+  const repText = done.map((set) => set.reps).join(', ');
   const summary = weight == null ? `${repText} reps` : `${weight} lb × ${repText}`;
-  const allTop = reps.every((rep) => rep >= repHigh);
+  const low = range.repLow ?? Math.max(1, range.repHigh - 4);
+  const high = range.repHigh;
+  const allTop = reps.every((rep) => rep >= high);
   const minRep = Math.min(...reps);
-  if (allTop && weight != null && step > 0) {
-    return {
-      summary,
-      cue: `All sets hit ${repHigh}. Try ${weight + step} lb and start around 8.`,
-    };
+  if (allTop && weight != null && range.step > 0) {
+    return { summary, cue: `All working sets hit ${high}. Try ${weight + range.step} lb and start around ${low}.` };
   }
-  if (allTop && (weight == null || step === 0)) {
-    return {
-      summary,
-      cue: `All sets hit ${repHigh}. Hold the top of the range and keep the reps clean.`,
-    };
+  if (allTop && (weight == null || range.step === 0)) {
+    return { summary, cue: `All working sets hit ${high}. Hold the top of the range and keep the reps clean.` };
   }
-  if (minRep < repHigh) {
+  if (minRep < low) {
     const load = weight == null ? 'this effort' : `${weight} lb`;
-    return {
-      summary,
-      cue: `Stay at ${load} and add a rep on the short sets, toward ${repHigh}.`,
-    };
+    return { summary, cue: `Stay at ${load} and get every set to ${low} before you add reps.` };
+  }
+  if (minRep < high) {
+    const load = weight == null ? 'this effort' : `${weight} lb`;
+    return { summary, cue: `Stay at ${load} and add a rep on the short sets, toward ${high}.` };
   }
   return { summary, cue: weight == null ? 'Repeat this.' : `Repeat ${weight} lb.` };
 }
@@ -51,8 +52,10 @@ export interface LastLift {
 
 export interface HistoryExercise {
   name: string;
+  repLow?: number;
   repHigh?: number;
   weightStep: number;
+  lastSetToFailure?: boolean;
   sets: LoggedSet[];
 }
 
@@ -72,7 +75,14 @@ export function lastLift(sessions: HistorySession[], name: string, beforeDate: s
     if (!exercise) continue;
     const done = exercise.sets.filter((set) => set.done && (set.reps != null || set.weightLb != null));
     if (done.length === 0) continue;
-    const cue = exercise.repHigh != null ? overloadCue(exercise.sets, exercise.repHigh, exercise.weightStep) : null;
+    const cue = exercise.repHigh != null
+      ? overloadCue(exercise.sets, {
+          repLow: exercise.repLow,
+          repHigh: exercise.repHigh,
+          step: exercise.weightStep,
+          lastSetToFailure: exercise.lastSetToFailure,
+        })
+      : null;
     const summary = cue?.summary ?? done.map((set) => (set.weightLb != null ? `${set.weightLb} lb` : `${set.reps}`)).join(', ');
     return {
       date: session.date,

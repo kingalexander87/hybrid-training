@@ -44,4 +44,6 @@ export interface AppSnapshot {
     sync: 'local';
     nutritionFeed: 'manual';
   };
+  /** Sample preview. Real logs are parked separately and are not merged in. */
+  demo?: boolean;
 }

@@ -91,6 +91,18 @@ A full starter file is `examples/nutrition.json`. The same shape is shown in the
 
 Backup shape (`schemaVersion: 1`): `profile`, `settings` (including `liftLogging`, `theme`, `equipment`, `activeEventId`), `customEquipment`, `nutrition`, `events`, `sessions`, `weighIns`, `foodLog`, `checks`, `recoveryTools`, `recoveryLogs`, `integrations`.
 
+## Prescriptions
+
+Every lift shows its work on the card: sets and reps (`4 × 6–10` or `3 × 12–15`), rest, tempo when it matters (`3-1-1`), and an effort cue (`RIR 1–2` or `Last set to failure`). Compounds in the default week are 3–4 × 6–10 at RIR 1–2 with about 2 minutes’ rest. Isolation is 3 × 12–15 with a shorter rest. Laterals and calves use a drop set; triceps and curls take the last set to failure and are supersetted with the abs. Friday’s stations are EMOM. Tap a tag for a one-line how-to. **Prescription** on the card edits that exercise. Overload suggestions follow the prescribed range, and taper/race weeks drop a set and the grinding tags.
+
+## Foldable screen
+
+The closed phone stays the single column. When the window is at least 600px wide and 520px tall (the inner display of a fold, or a large landscape window), Today puts the session list beside the exercise editor, Food puts the log beside the meal rules, and Weight and History give the chart and calendar the extra room. A short landscape phone stays one column. Folding or unfolding does not reset the workout: the same fields stay mounted, and a focused set keeps the keyboard. Layout uses the viewport and a CSS container on the app shell, not a device check. The manifest is `display: standalone` and `orientation: any`, so both screens can install it.
+
+## Preview demo
+
+Settings has **Load demo data** and **Clear demo data**. Loading parks the real snapshot in this browser and shows a sample (about three weeks of sessions, a HYROX date ten weeks out, a week of weigh-ins, today’s meals, two recovery logs). Clearing puts the real snapshot back. The two are not merged.
+
 ## Phase rules
 
 Counted from the Monday of the week being shown, to the event date:

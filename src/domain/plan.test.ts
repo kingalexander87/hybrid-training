@@ -22,6 +22,14 @@ describe('default week', () => {
   it('matches the hybrid template', () => {
     const monday = buildDayPlan({ date: '2026-12-07', equipment: gear, event: null });
     expect(monday.title).toBe('Push + abs');
+    expect(monday.exercises[0]).toMatchObject({ sets: 4, repLow: 6, repHigh: 10, restSec: 120, tempo: '3-1-1', effort: 'RIR 1–2' });
+    const laterals = monday.exercises.find((exercise) => exercise.name === 'Lateral raises');
+    const arms = monday.exercises.find((exercise) => exercise.name === 'Triceps extensions');
+    const abs = monday.exercises.find((exercise) => exercise.name === 'Leg raises');
+    expect(laterals?.tags).toContain('drop-set');
+    expect(laterals?.restSec).toBe(60);
+    expect(arms?.tags).toEqual(expect.arrayContaining(['failure', 'superset']));
+    expect(arms?.supersetWith).toBe(abs?.id);
     expect(monday.exercises.map((exercise) => exercise.name)).toEqual([
       'Dumbbell bench press',
       'Incline dumbbell press',
@@ -37,6 +45,7 @@ describe('default week', () => {
     expect(wednesday.summary).toMatch(/bike/i);
     expect(buildDayPlan({ date: '2026-12-10', equipment: gear, event: null }).title).toBe('Pull + abs');
     const friday = buildDayPlan({ date: '2026-12-11', equipment: gear, event: null });
+    expect(friday.exercises.every((exercise) => exercise.tags.includes('emom'))).toBe(true);
     expect(friday.focus).toBe('hybrid');
     expect(friday.rounds).toBe(5);
     expect(friday.exercises.map((exercise) => exercise.name)).toContain('Dumbbell thrusters');
@@ -82,6 +91,18 @@ describe('equipment swaps', () => {
   });
 });
 
+describe('taper prescriptions', () => {
+  it('cuts a set and drops grinding tags', () => {
+    const event: TrainingEvent = { id: 'e', name: 'HYROX', type: 'hyrox', date: '2026-12-21', notes: '' };
+    const monday = buildDayPlan({ date: '2026-12-07', equipment: gear, event });
+    const bench = monday.exercises.find((exercise) => exercise.movementId === 'db-bench');
+    const laterals = monday.exercises.find((exercise) => exercise.movementId === 'lateral-raise');
+    expect(bench?.sets).toBe(3);
+    expect(laterals?.tags ?? []).not.toContain('drop-set');
+    expect(laterals?.restSec).toBe(75);
+  });
+});
+
 describe('phases', () => {
   const monday = '2026-12-07';
   it('uses the documented day boundaries', () => {
@@ -99,10 +120,14 @@ describe('phases', () => {
 
 describe('overload', () => {
   const done = (reps: number, weightLb: number | null) => ({ reps, weightLb, done: true });
-  it('adds weight only after every set hits the top of the range', () => {
-    expect(overloadCue([done(12, 40), done(12, 40), done(12, 40)], 12, 5)?.cue).toMatch(/45 lb/);
-    expect(overloadCue([done(12, 40), done(12, 40), done(10, 40)], 12, 5)?.cue).toMatch(/add a rep/);
-    expect(overloadCue([{ reps: null, weightLb: 40, done: false }], 12, 5)).toBeNull();
+  it('adds weight only after every working set hits the top of the prescribed range', () => {
+    const range = { repLow: 8, repHigh: 12, step: 5 };
+    expect(overloadCue([done(12, 40), done(12, 40), done(12, 40)], range)?.cue).toMatch(/45 lb/);
+    expect(overloadCue([done(12, 40), done(12, 40), done(10, 40)], range)?.cue).toMatch(/add a rep/);
+    expect(overloadCue([done(6, 40), done(6, 40), done(6, 40)], { repLow: 6, repHigh: 10, step: 5 })?.cue).toMatch(/add a rep/);
+    expect(overloadCue([done(10, 50), done(10, 50), done(10, 50)], { repLow: 6, repHigh: 10, step: 5 })?.cue).toMatch(/start around 6/);
+    expect(overloadCue([done(15, 20), done(15, 20), done(18, 20)], { repLow: 12, repHigh: 15, step: 5, lastSetToFailure: true })?.cue).toMatch(/25 lb/);
+    expect(overloadCue([{ reps: null, weightLb: 40, done: false }], range)).toBeNull();
   });
 });
 
@@ -131,6 +156,13 @@ describe('streak', () => {
     };
     expect(streakEnding('2026-12-07', status)).toBe(2);
     expect(dayStatus({ date: '2026-12-06', today: '2026-12-07', trackingStart: '2026-12-01', plan: { rest: true, optionalRest: false } })).toBe('rest');
+    expect(dayStatus({
+      date: '2026-12-04',
+      today: '2026-12-07',
+      trackingStart: '2026-12-01',
+      plan: { rest: false, optionalRest: false },
+      session: { completed: false, restedInstead: false, dirty: true },
+    })).toBe('open');
     expect(dayStatus({ date: '2026-11-01', today: '2026-12-07', trackingStart: '2026-12-01', plan: { rest: false, optionalRest: false } })).toBe('before');
   });
 });

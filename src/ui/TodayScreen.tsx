@@ -6,17 +6,20 @@ import { planFor, sessionOn } from '../state/sessions';
 import { useStore } from '../state/Store';
 import { markRest } from '../state/updates';
 import { prescription } from './format';
+import { useEditorFocus } from './editorFocus';
 
-export function TodayScreen() {
+export function TodayScreen({ selectedDate }: { selectedDate?: string }) {
   const { snapshot, open, update } = useStore();
+  const { activeId, setActiveId } = useEditorFocus();
   const today = todayISO();
-  const plan = planFor(snapshot, today);
-  const saved = sessionOn(snapshot, today);
+  const focus = selectedDate ?? today;
+  const plan = planFor(snapshot, focus);
+  const saved = sessionOn(snapshot, focus);
   const locked = Boolean(saved && (saved.dirty || saved.completed || saved.restedInstead));
   const title = locked && saved ? saved.title : plan.title;
   const summary = locked && saved ? saved.summary : plan.summary;
   const guidance = locked && saved ? saved.guidance : plan.guidance;
-  const exercises = locked && saved ? saved.exercises : plan.exercises;
+  const exercises = saved && saved.exercises.length > 0 ? saved.exercises : plan.exercises;
   const rested = Boolean(saved?.restedInstead);
   const done = Boolean(saved?.completed && !saved.restedInstead);
   const monday = mondayOf(today);
@@ -43,7 +46,7 @@ export function TodayScreen() {
         <p className="wordmark">Hybrid</p>
         <p className="streak">{streakLabel(streak)}</p>
       </header>
-      <p className="kicker">{formatLong(today)}</p>
+      <p className="kicker">{formatLong(focus)}</p>
       {plan.showBanner && plan.eventName && plan.phase ? (
         <p className="pill">
           {plan.eventName} · {PHASE_LABEL[plan.phase]}
@@ -57,17 +60,17 @@ export function TodayScreen() {
       {done ? <p className="done-flag">Done today.</p> : null}
       {plan.rest && !locked ? (
         <div className="actions">
-          <button type="button" className="btn primary" onClick={() => open({ name: 'session', date: today })}>
+          <button type="button" className="btn primary" onClick={() => open({ name: 'session', date: focus })}>
             I trained anyway
           </button>
         </div>
       ) : (
         <div className="actions">
-          <button type="button" className="btn primary" onClick={() => open({ name: 'session', date: today })}>
-            {done ? 'Review session' : rested ? 'Open day' : 'Start session'}
+          <button type="button" className="btn primary" onClick={() => open({ name: 'session', date: focus })}>
+            {done ? 'Review session' : rested ? 'Open day' : saved?.dirty ? 'Resume' : 'Start session'}
           </button>
           {plan.optionalRest && !done && !rested ? (
-            <button type="button" className="btn ghost" onClick={() => update((current) => markRest(current, today))}>
+            <button type="button" className="btn ghost" onClick={() => update((current) => markRest(current, focus))}>
               Rest today
             </button>
           ) : null}
@@ -77,8 +80,17 @@ export function TodayScreen() {
         <ol className="preview">
           {exercises.map((exercise) => (
             <li key={exercise.id}>
-              <span>{exercise.name}</span>
-              <span className="muted">{exercise.kind === 'cardio' ? exercise.repLabel : prescription(exercise)}</span>
+              <button
+                type="button"
+                className={exercise.id === activeId ? 'preview-btn on' : 'preview-btn'}
+                onClick={() => {
+                  setActiveId(exercise.id);
+                  open({ name: 'session', date: focus });
+                }}
+              >
+                <span>{exercise.name}</span>
+                <span className="muted">{exercise.kind === 'cardio' ? exercise.repLabel : prescription(exercise)}</span>
+              </button>
             </li>
           ))}
         </ol>
@@ -86,18 +98,18 @@ export function TodayScreen() {
       <section>
         <h2>This week</h2>
         <ol className="week">
-          {week.map((date) => {
-            const item = planFor(snapshot, date);
-            const session = sessionOn(snapshot, date);
+          {week.map((day) => {
+            const item = planFor(snapshot, day);
+            const session = sessionOn(snapshot, day);
             const complete = Boolean(session?.completed && !session.restedInstead);
             return (
-              <li key={date}>
+              <li key={day}>
                 <button
                   type="button"
-                  className={date === today ? 'week-day is-today' : 'week-day'}
-                  onClick={() => open({ name: 'session', date })}
+                  className={['week-day', day === today ? 'is-today' : '', day === focus ? 'is-selected' : ''].filter(Boolean).join(' ')}
+                  onClick={() => open({ name: 'session', date: day })}
                 >
-                  <span className="dow">{formatWeekday(date)}</span>
+                  <span className="dow">{formatWeekday(day)}</span>
                   <span className="focus">{shortFocus(item)}</span>
                   {complete ? <span className="dot" aria-label="Done" /> : null}
                 </button>

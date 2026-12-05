@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { formatLong } from '../domain/dates';
 import { equipmentFits, MOVEMENTS } from '../domain/library';
 import { lastForIndex, lastLift } from '../domain/overload';
@@ -15,10 +15,13 @@ import {
 } from '../state/sessions';
 import { clearDay, completeSession, reopenSession } from '../state/updates';
 import { useStore } from '../state/Store';
+import { INTENSITY, INTENSITY_TAGS } from '../domain/prescription';
+import type { IntensityTag } from '../domain/types';
 import { prescription } from './format';
+import { useEditorFocus } from './editorFocus';
 import { NumberStepper, Sheet } from './ui';
 
-export function SessionScreen({ date }: { date: string }) {
+export function SessionScreen({ date, showBack = true }: { date: string; showBack?: boolean }) {
   const { snapshot, update, back } = useStore();
   const logging = snapshot.settings.liftLogging;
   const [swapId, setSwapId] = useState<string | null>(null);
@@ -32,6 +35,14 @@ export function SessionScreen({ date }: { date: string }) {
 
   const session = snapshot.sessions.find((item) => item.date === date);
   const history = useMemo(() => snapshot.sessions.filter((item) => item.date !== date && item.completed), [snapshot.sessions, date]);
+  const { activeId, setActiveId } = useEditorFocus();
+  const clock = useRef({ date, at: Date.now() });
+  if (clock.current.date !== date) clock.current = { date, at: Date.now() };
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
 
   if (!session) {
     return (
@@ -47,14 +58,22 @@ export function SessionScreen({ date }: { date: string }) {
   const patch = (fn: (current: SessionRecord) => SessionRecord) => update((state) => mapSession(state, date, fn));
   const roundsDone = completedRounds(session);
   const swapExercise = session.exercises.find((exercise) => exercise.id === swapId) ?? null;
+  const active = session.exercises.some((exercise) => exercise.id === activeId) ? activeId : (session.exercises[0]?.id ?? null);
+  const elapsed = formatElapsed(now - clock.current.at);
 
   return (
     <div className="screen session-screen">
       <header className="session-top">
-        <button type="button" className="btn ghost" onClick={back}>
-          Back
-        </button>
-        <p className="kicker">{formatLong(date)}</p>
+        {showBack ? (
+          <button type="button" className="btn ghost" onClick={back}>
+            Back
+          </button>
+        ) : (
+          <span />
+        )}
+        <p className="kicker">
+          {formatLong(date)} · {elapsed}
+        </p>
       </header>
       <h1>{session.title}</h1>
       <p className="lede">{session.summary}</p>
@@ -83,11 +102,20 @@ export function SessionScreen({ date }: { date: string }) {
           </div>
         </div>
       ) : null}
-      <div className="stack">
+      <div
+        className="stack"
+        onFocusCapture={(event) => {
+          const card = event.target instanceof HTMLElement ? event.target.closest('[data-exercise]') : null;
+          if (card instanceof HTMLElement && card.dataset.exercise) setActiveId(card.dataset.exercise);
+        }}
+      >
         {session.exercises.map((exercise) => (
           <ExerciseCard
             key={exercise.id}
             exercise={exercise}
+            active={exercise.id === active}
+            partners={session.exercises.filter((item) => item.id !== exercise.id).map((item) => ({ id: item.id, name: item.name }))}
+            partnerName={session.exercises.find((item) => item.id === exercise.supersetWith)?.name}
             logging={logging}
             rounds={session.style === 'rounds'}
             history={history}
@@ -99,7 +127,21 @@ export function SessionScreen({ date }: { date: string }) {
               setRemoveId(null);
             }}
             onSwap={() => setSwapId(exercise.id)}
-            onChange={(next) => patch((current) => ({ ...current, exercises: current.exercises.map((item) => (item.id === next.id ? next : item)) }))}
+            onChange={(next) =>
+              patch((current) => ({
+                ...current,
+                exercises: current.exercises.map((item) => {
+                  if (item.id === next.id) return next;
+                  if (next.supersetWith && item.id === next.supersetWith) {
+                    return { ...item, supersetWith: next.id, tags: item.tags.includes('superset') ? item.tags : [...item.tags, 'superset'] };
+                  }
+                  if (item.supersetWith === next.id && next.supersetWith !== item.id) {
+                    return { ...item, supersetWith: undefined, tags: item.tags.filter((tag) => tag !== 'superset') };
+                  }
+                  return item;
+                }),
+              }))
+            }
           />
         ))}
       </div>
@@ -198,8 +240,18 @@ export function SessionScreen({ date }: { date: string }) {
   );
 }
 
+function formatElapsed(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
+  return `${minutes}:${String(seconds).padStart(2, '0')}`;
+}
+
 function ExerciseCard({
   exercise,
+  active,
+  partners,
+  partnerName,
   logging,
   rounds,
   history,
@@ -211,6 +263,9 @@ function ExerciseCard({
   onChange,
 }: {
   exercise: SessionExercise;
+  active: boolean;
+  partners: { id: string; name: string }[];
+  partnerName?: string;
   logging: boolean;
   rounds: boolean;
   history: SessionRecord[];
@@ -223,6 +278,8 @@ function ExerciseCard({
 }) {
   const last = logging ? lastLift(toHistory(history), exercise.name, date) : null;
   const [openNote, setOpenNote] = useState(false);
+  const [help, setHelp] = useState<IntensityTag | null>(null);
+  const [editing, setEditing] = useState(false);
   const updateSet = (setId: string, patch: Partial<SessionExercise['sets'][number]>) => {
     onChange({
       ...exercise,
@@ -230,11 +287,22 @@ function ExerciseCard({
     });
   };
   return (
-    <article className="card">
+    <article className={active ? 'card is-active' : 'card'} data-exercise={exercise.id}>
       <header className="ex-head">
         <h2>{exercise.name}</h2>
         {exercise.swappedFrom ? <p className="swapped">Instead of {exercise.swappedFrom}</p> : null}
-        <p className="presc">{rounds ? exercise.repLabel : prescription(exercise)}</p>
+        <p className="presc">{prescription(exercise)}</p>
+        {partnerName ? <p className="note">Superset with {partnerName}</p> : null}
+        {exercise.tags.length > 0 ? (
+          <div className="chips">
+            {exercise.tags.map((tag) => (
+              <button key={tag} type="button" className={help === tag ? 'chip on' : 'chip'} onClick={() => setHelp(help === tag ? null : tag)}>
+                {INTENSITY[tag].label}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        {help ? <p className="note">{INTENSITY[help].how}</p> : null}
         {exercise.coaching ? <p className="note">{exercise.coaching}</p> : null}
         {exercise.unavailable ? <p className="note">Needs equipment that isn’t on your list.</p> : null}
         {logging && last ? (
@@ -314,6 +382,9 @@ function ExerciseCard({
         />
       ) : null}
       <div className="ex-actions">
+        <button type="button" className="btn ghost" onClick={() => setEditing(true)}>
+          Prescription
+        </button>
         <button type="button" className="btn ghost" onClick={onSwap}>
           Swap
         </button>
@@ -335,8 +406,119 @@ function ExerciseCard({
           <textarea rows={2} value={exercise.notes} onChange={(event) => onChange({ ...exercise, notes: event.target.value })} />
         </label>
       ) : null}
+      {editing ? (
+        <PrescriptionEditor
+          exercise={exercise}
+          partners={partners}
+          onClose={() => setEditing(false)}
+          onSave={(next) => {
+            onChange(next);
+            setEditing(false);
+          }}
+        />
+      ) : null}
     </article>
   );
+}
+
+function PrescriptionEditor({
+  exercise,
+  partners,
+  onClose,
+  onSave,
+}: {
+  exercise: SessionExercise;
+  partners: { id: string; name: string }[];
+  onClose: () => void;
+  onSave: (exercise: SessionExercise) => void;
+}) {
+  const [sets, setSets] = useState(exercise.sets.length);
+  const [repLow, setRepLow] = useState(exercise.repLow ?? 8);
+  const [repHigh, setRepHigh] = useState(exercise.repHigh ?? 12);
+  const [restSec, setRestSec] = useState(exercise.restSec || 90);
+  const [tempo, setTempo] = useState(exercise.tempo ?? '');
+  const [effort, setEffort] = useState(exercise.effort);
+  const [tags, setTags] = useState<IntensityTag[]>(exercise.tags);
+  const [partner, setPartner] = useState(exercise.supersetWith ?? '');
+  const lift = exercise.kind !== 'cardio';
+  return (
+    <Sheet title="Prescription" onClose={onClose}>
+      <div className="stack">
+        <NumberStepper label="Sets" integer step={1} value={sets} onChange={(value) => setSets(Math.max(1, value ?? 1))} />
+        {lift ? (
+          <>
+            <NumberStepper label="Reps from" integer step={1} value={repLow} onChange={(value) => setRepLow(Math.max(1, value ?? 1))} />
+            <NumberStepper label="Reps to" integer step={1} value={repHigh} onChange={(value) => setRepHigh(Math.max(repLow, value ?? repLow))} />
+          </>
+        ) : null}
+        <NumberStepper label="Rest seconds" integer step={15} value={restSec} onChange={(value) => setRestSec(Math.max(0, value ?? 0))} />
+        <label className="field">
+          <span>Tempo</span>
+          <input value={tempo} placeholder="3-1-1" onChange={(event) => setTempo(event.target.value)} />
+        </label>
+        <label className="field">
+          <span>Effort</span>
+          <input value={effort} onChange={(event) => setEffort(event.target.value)} />
+        </label>
+        <div className="chips">
+          {INTENSITY_TAGS.map((tag) => (
+            <button
+              key={tag}
+              type="button"
+              className={tags.includes(tag) ? 'chip on' : 'chip'}
+              onClick={() => setTags((current) => (current.includes(tag) ? current.filter((item) => item !== tag) : [...current, tag]))}
+            >
+              {INTENSITY[tag].label}
+            </button>
+          ))}
+        </div>
+        {tags.includes('superset') ? (
+          <label className="field">
+            <span>Pair with</span>
+            <select value={partner} onChange={(event) => setPartner(event.target.value)}>
+              <option value="">Choose a move</option>
+              {partners.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+        <button
+          type="button"
+          className="btn primary"
+          onClick={() => {
+            const low = Math.min(repLow, repHigh);
+            const high = Math.max(repLow, repHigh);
+            const suffix = /each leg/i.test(exercise.repLabel) ? ' each leg' : /each side/i.test(exercise.repLabel) ? ' each side' : '';
+            const nextSets = resizeSets(exercise.sets, sets);
+            onSave({
+              ...exercise,
+              sets: nextSets,
+              repLow: lift ? low : exercise.repLow,
+              repHigh: lift ? high : exercise.repHigh,
+              repLabel: lift ? `${low === high ? low : `${low}–${high}`}${suffix}` : exercise.repLabel,
+              restSec,
+              tempo: tempo.trim() || undefined,
+              effort: effort.trim(),
+              tags,
+              supersetWith: tags.includes('superset') && partner ? partner : undefined,
+              rir: effort.includes('RIR') ? effort.replace('RIR ', '') : exercise.rir,
+            });
+          }}
+        >
+          Save prescription
+        </button>
+      </div>
+    </Sheet>
+  );
+}
+
+function resizeSets(sets: SessionExercise['sets'], count: number): SessionExercise['sets'] {
+  if (count === sets.length) return sets;
+  if (count < sets.length) return sets.slice(0, Math.max(1, count));
+  return [...sets, ...Array.from({ length: count - sets.length }, () => emptySet())];
 }
 
 function openSet(exercise: SessionExercise) {
@@ -353,8 +535,10 @@ function toHistory(sessions: SessionRecord[]) {
     completed: session.completed,
     exercises: session.exercises.map((exercise) => ({
       name: exercise.name,
+      repLow: exercise.repLow,
       repHigh: exercise.repHigh,
       weightStep: exercise.weightStep,
+      lastSetToFailure: exercise.tags?.includes('failure') || (exercise.effort ?? '').toLowerCase().includes('failure'),
       sets: exercise.sets.map((set) => ({ reps: set.reps, weightLb: set.weightLb, done: set.done })),
     })),
   }));

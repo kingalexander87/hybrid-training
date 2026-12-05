@@ -1,5 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { loadSnapshotIdb, loadSnapshotSync, pickNewer, saveSnapshotSync } from '../data/storage';
+import { buildDemoSnapshot } from '../data/demo';
+import { loadSnapshotIdb, loadSnapshotSync, parkRealSnapshot, pickNewer, saveSnapshotSync, takeParkedSnapshot } from '../data/storage';
+import { seedSnapshot } from '../data/snapshot';
 import type { AppSnapshot } from '../data/snapshotTypes';
 
 export type TabName = 'today' | 'nutrition' | 'weight' | 'history' | 'more';
@@ -20,6 +22,8 @@ interface StoreValue {
   tab: (name: TabName) => void;
   open: (screen: Screen) => void;
   back: () => void;
+  loadDemo: () => void;
+  clearDemo: () => void;
 }
 
 const StoreContext = createContext<StoreValue | null>(null);
@@ -42,6 +46,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     loadSnapshotIdb().then((fromIdb) => {
       if (cancel) return;
       setSnapshot((current) => {
+        if (current.demo) return current;
         const picked = pickNewer(current, fromIdb);
         if (!picked.updatedAt) return { ...picked, updatedAt: new Date().toISOString() };
         return picked;
@@ -106,6 +111,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setStack((current) => [...current, screen]);
   }, []);
 
+  const loadDemo = useCallback(() => {
+    setSnapshot((current) => {
+      if (!current.demo) parkRealSnapshot(current);
+      return current.demo ? current : buildDemoSnapshot();
+    });
+  }, []);
+
+  const clearDemo = useCallback(() => {
+    setSnapshot((current) => {
+      if (!current.demo) return current;
+      return takeParkedSnapshot() ?? { ...seedSnapshot(), updatedAt: new Date().toISOString() };
+    });
+  }, []);
+
   const back = useCallback(() => {
     if (stackRef.current.length <= 1) return;
     ignorePop.current = true;
@@ -115,8 +134,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const screen = stack[stack.length - 1] ?? { name: 'today' as const };
   const value = useMemo(
-    () => ({ snapshot, persistError, corrupt, screen, update, tab, open, back }),
-    [snapshot, persistError, corrupt, screen, update, tab, open, back],
+    () => ({ snapshot, persistError, corrupt, screen, update, tab, open, back, loadDemo, clearDemo }),
+    [snapshot, persistError, corrupt, screen, update, tab, open, back, loadDemo, clearDemo],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

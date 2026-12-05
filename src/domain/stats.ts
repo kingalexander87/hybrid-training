@@ -36,14 +36,14 @@ function round1(value: number): number {
   return Math.round(value * 10) / 10;
 }
 
-export type DayMark = 'future' | 'before' | 'done' | 'rest' | 'pending' | 'miss';
+export type DayMark = 'future' | 'before' | 'done' | 'rest' | 'pending' | 'open' | 'miss';
 
 export function dayStatus(args: {
   date: string;
   today: string;
   trackingStart: string | null;
   plan: { rest: boolean; optionalRest: boolean };
-  session?: { completed: boolean; restedInstead: boolean } | null;
+  session?: { completed: boolean; restedInstead: boolean; dirty?: boolean } | null;
 }): DayMark {
   const { date, today, trackingStart, plan, session } = args;
   if (date > today) return 'future';
@@ -51,6 +51,7 @@ export function dayStatus(args: {
   if (session?.completed && !session.restedInstead) return 'done';
   if (session?.restedInstead || plan.rest || plan.optionalRest) return 'rest';
   if (date === today) return 'pending';
+  if (session?.dirty) return 'open';
   return 'miss';
 }
 

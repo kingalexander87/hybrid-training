@@ -125,12 +125,21 @@ ul, ol { margin: 0.4rem 0 0; padding-left: 1.1rem; }
   z-index: 5;
 }
 .skip:focus { top: 8px; }
+:root { --shell: 480px; }
+/* Unfolded inner display, or any wide-and-tall viewport. A short landscape phone stays on --shell 480. */
+@media (min-width: 600px) and (min-height: 520px) {
+  :root { --shell: 1040px; }
+}
 .app {
-  width: min(100%, 480px);
+  width: min(100%, var(--shell));
   min-height: 100dvh;
   margin: 0 auto;
   background: var(--bg);
   position: relative;
+  container-type: inline-size;
+  container-name: shell;
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
 }
 @media (min-width: 800px) {
   .app { min-height: 100dvh; box-shadow: 0 0 0 1px var(--line); }
@@ -242,7 +251,9 @@ ul, ol { margin: 0.4rem 0 0; padding-left: 1.1rem; }
   left: 50%;
   transform: translateX(-50%);
   bottom: 0;
-  width: min(100%, 480px);
+  width: min(100%, var(--shell));
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   background: var(--nav);
@@ -365,7 +376,53 @@ textarea { min-height: 96px; resize: vertical; }
 .cal-day.done { background: var(--good); color: #072214; }
 .cal-day.miss { background: transparent; border: 1px dashed var(--muted); }
 .cal-day.rest, .cal-day.before, .cal-day.future { background: transparent; color: var(--muted); }
-.cal-day.pending, .cal-day.is-today { outline: 2px solid var(--accent); }
+.cal-day.pending, .cal-day.is-today, .cal-day.open { outline: 2px solid var(--accent); }
+.week-day.is-selected { box-shadow: inset 0 0 0 2px var(--accent); }
+.preview { list-style: none; }
+.preview-btn {
+  width: 100%;
+  min-height: 48px;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+  background: transparent;
+  border: 0;
+  padding: 8px 0;
+  text-align: left;
+}
+.preview-btn.on { color: var(--accent); }
+.workspace, .food-split, .weight-split, .history-split { display: flex; flex-direction: column; gap: 14px; }
+.workspace.is-today .pane-editor { display: none; }
+.workspace.is-session .pane-list { display: none; }
+@container shell (max-width: 599px) {
+  .workspace.is-today .pane-editor:focus-within { display: block; }
+  .workspace.is-today:has(.pane-editor:focus-within) .pane-list { display: none; }
+}
+@container shell (min-width: 600px) {
+  .workspace, .food-split, .weight-split, .history-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+    gap: 22px;
+    align-items: start;
+  }
+  .workspace.is-today .pane-list,
+  .workspace.is-today .pane-editor,
+  .workspace.is-session .pane-list,
+  .workspace.is-session .pane-editor { display: block; min-width: 0; }
+  .workspace.is-today .finish-bar { bottom: calc(64px + env(safe-area-inset-bottom)); }
+  .pane-list { position: sticky; top: calc(8px + env(safe-area-inset-top)); max-height: calc(100dvh - 96px - env(safe-area-inset-bottom)); overflow: auto; }
+  .pane-editor .stack .card { display: none; }
+  .pane-editor .stack .card.is-active { display: flex; }
+  .chart svg { min-height: 320px; }
+  .cal-day { min-height: 68px; font-size: 1.05rem; }
+  .protein { font-size: 3.2rem; }
+}
+@media (horizontal-viewport-segments: 2) {
+  .workspace, .food-split, .weight-split, .history-split {
+    column-gap: max(22px, calc(env(viewport-segment-left 1 0, 0px) - env(viewport-segment-right 0 0, 0px)));
+  }
+}
 .streak-lg { font-family: var(--serif); font-size: 2rem; letter-spacing: -0.03em; }
 .volume strong { font-variant-numeric: tabular-nums; }
 .sheet-back {
@@ -378,7 +435,7 @@ textarea { min-height: 96px; resize: vertical; }
   justify-content: center;
 }
 .sheet {
-  width: min(100%, 480px);
+  width: min(100%, var(--shell));
   max-height: min(88dvh, 720px);
   background: var(--bg);
   border-radius: 20px 20px 0 0;
@@ -394,11 +451,11 @@ textarea { min-height: 96px; resize: vertical; }
   left: 50%;
   transform: translateX(-50%);
   bottom: 0;
-  width: min(100%, 480px);
+  width: min(100%, var(--shell));
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 12px 18px calc(12px + env(safe-area-inset-bottom));
+  padding: 12px max(18px, env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
   background: color-mix(in srgb, var(--bg) 94%, transparent);
   backdrop-filter: blur(12px);
   z-index: 4;
