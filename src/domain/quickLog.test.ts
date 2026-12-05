@@ -3,7 +3,7 @@ import { FOOD_CATALOG } from './foodCatalog';
 import { habitHints, parseQuickLog } from './quickLog';
 import type { CustomFood } from './types';
 import { seedSnapshot } from '../data/snapshot';
-import { applyQuickLog } from '../state/updates';
+import { addLoggedSession, applyQuickLog } from '../state/updates';
 
 const morning = new Date(2026, 11, 5, 9, 0, 0);
 const evening = new Date(2026, 11, 5, 19, 0, 0);
@@ -110,7 +110,52 @@ describe('workout parser', () => {
     const klass = parseQuickLog('BodyPump class');
     if (klass.kind !== 'workout') throw new Error('expected workout');
     expect(klass.cardio?.activityType).toBe('class');
-    expect(klass.cardio?.name).toBe('BodyPump class');
+    expect(klass.cardio?.name).toBe('Body Pump class');
+  });
+});
+
+describe('spoken food', () => {
+  it('treats clock times as the meal time, not as a food', () => {
+    const parsed = parseQuickLog('at 7:30 I had a slice of sourdough', { now: evening });
+    expect(parsed.kind).toBe('food');
+    if (parsed.kind !== 'food') return;
+    expect(parsed.meal).toBe('breakfast');
+    expect(parsed.time).toBe('07:30');
+    expect(parsed.items.map((item) => item.name)).toEqual(['Sourdough']);
+    expect(parsed.items[0]?.proteinG).toBe(4);
+    expect(parsed.items.some((item) => /7/.test(item.name))).toBe(false);
+  });
+
+  it('ignores filler words and reads this morning as breakfast', () => {
+    const parsed = parseQuickLog('um I think I had like 2 eggs this morning', { now: evening });
+    if (parsed.kind !== 'food') throw new Error('expected food');
+    expect(parsed.meal).toBe('breakfast');
+    expect(parsed.time).toBe('08:00');
+    expect(parsed.items.map((item) => item.name)).toEqual(['Eggs']);
+    expect(parsed.items[0]?.proteinG).toBe(12);
+  });
+
+  it('reads 7:30am and two slices', () => {
+    const parsed = parseQuickLog('7:30am two slices of sourdough', { now: evening });
+    if (parsed.kind !== 'food') throw new Error('expected food');
+    expect(parsed.time).toBe('07:30');
+    expect(parsed.meal).toBe('breakfast');
+    expect(parsed.items[0]?.name).toBe('Sourdough');
+    expect(parsed.items[0]?.proteinG).toBe(8);
+  });
+});
+
+describe('class phrases', () => {
+  it('understands body pump without making it a food', () => {
+    const short = parseQuickLog('did body pump');
+    if (short.kind !== 'workout') throw new Error('expected workout');
+    expect(short.cardio?.name).toBe('Body Pump class');
+    expect(short.cardio?.activityType).toBe('class');
+
+    const long = parseQuickLog('went to a body pump class 55 min');
+    if (long.kind !== 'workout') throw new Error('expected workout');
+    expect(long.cardio?.name).toBe('Body Pump class');
+    expect(long.cardio?.durationSec).toBe(55 * 60);
   });
 });
 
@@ -144,5 +189,38 @@ describe('apply quick log', () => {
     expect(withRun.cardioLog[0]?.activityType).toBe('run');
     expect(withRun.cardioLog[0]?.durationSec).toBe(34 * 60);
     expect(withRun.cardioLog[0]?.source).toBe('quick-log');
+  });
+
+  it('logs a body pump class beside a skipped plan and keeps a second session', () => {
+    const first = addLoggedSession(seedSnapshot(), '2026-12-05', {
+      title: 'Body Pump',
+      kind: 'class',
+      time: '09:00',
+      durationMin: 55,
+      skipPlan: true,
+    });
+    const day = first.sessions.find((session) => session.date === '2026-12-05');
+    expect(day?.planOutcome).toBe('skipped');
+    expect(day?.title).toBeTruthy();
+    expect(day?.loggedSessions?.map((item) => item.title)).toEqual(['Body Pump']);
+    const second = addLoggedSession(first, '2026-12-05', {
+      title: 'Gym session',
+      kind: 'gym',
+      time: '17:30',
+      durationMin: 60,
+      skipPlan: false,
+    });
+    const again = second.sessions.find((session) => session.date === '2026-12-05');
+    expect(again?.loggedSessions?.map((item) => item.title)).toEqual(['Body Pump', 'Gym session']);
+    expect(again?.planOutcome).toBe('skipped');
+  });
+
+  it('saves the sourdough phrase at 7:30 as breakfast', () => {
+    const parsed = parseQuickLog('at 7:30 I had a slice of sourdough', { now: evening });
+    if (parsed.kind !== 'food') throw new Error('expected food');
+    const saved = applyQuickLog(seedSnapshot(), '2026-12-05', parsed, '19:00');
+    expect(saved.foodLog.map((entry) => entry.name)).toEqual(['Sourdough']);
+    expect(saved.foodLog[0]?.time).toBe('07:30');
+    expect(saved.foodLog[0]?.mealSlot).toBe('breakfast');
   });
 });

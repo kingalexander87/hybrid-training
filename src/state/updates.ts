@@ -1,13 +1,14 @@
 import { mergeNutrition } from '../domain/nutrition';
 import { uid, slug } from '../domain/ids';
-import type { CustomFood, FoodEntry, RecoveryLog, RecoveryTool, SessionExercise, SessionRecord, TrainingEvent, WeighIn } from '../domain/types';
+import type { CustomFood, FoodEntry, LoggedSession, RecoveryLog, RecoveryTool, SessionExercise, SessionRecord, TrainingEvent, WeighIn } from '../domain/types';
 import { MOVEMENTS } from '../domain/library';
 import { habitHints, type ParsedLift, type QuickParse } from '../domain/quickLog';
 import type { AppSnapshot } from '../data/snapshotTypes';
 import { defaultNutrition } from '../domain/nutrition';
 import { cardioMatchesPlan, dedupeCardio, toEntry, type CardioDraft } from '../domain/cardioImport';
 import { equipmentForDate } from '../domain/profiles';
-import { adaptSessionToEquipment, ensureSession, mapSession, sessionFromPlan, sessionOn, touch, upsertSession, planFor } from './sessions';
+import { retargetWeek } from '../domain/weekOrder';
+import { adaptSessionToEquipment, ensureSession, exerciseFromPlan, mapSession, sessionFromPlan, sessionOn, touch, upsertSession, planFor } from './sessions';
 
 export function withLiftLogging(snapshot: AppSnapshot, liftLogging: boolean): AppSnapshot {
   return touch(snapshot, { settings: { ...snapshot.settings, liftLogging } });
@@ -210,10 +211,11 @@ export function applyQuickLog(snapshot: AppSnapshot, date: string, draft: QuickP
 }
 
 function saveQuickFood(snapshot: AppSnapshot, date: string, draft: Extract<QuickParse, { kind: 'food' }>, time: string): AppSnapshot {
+  const when = draft.time ?? time;
   const entries: FoodEntry[] = draft.items.map((item) => ({
     id: uid(),
     date,
-    time,
+    time: when,
     name: item.name,
     proteinG: item.proteinG,
     mealSlot: draft.meal,
@@ -276,8 +278,18 @@ function saveQuickWorkout(snapshot: AppSnapshot, date: string, draft: Extract<Qu
       );
       next = touch(next, { cardioLog: [...(next.cardioLog ?? []), entry] });
       const plan = planFor(next, date);
+      const matches = cardioMatchesPlan(entry.activityType, plan.focus);
+      if (entry.activityType === 'class' || !matches) {
+        next = addLoggedSession(next, date, {
+          title: entry.name.replace(/ class$/i, ''),
+          kind: 'class',
+          time: '09:00',
+          durationMin: entry.durationSec > 0 ? Math.round(entry.durationSec / 60) : null,
+          skipPlan: !matches,
+        });
+      }
       const existing = sessionOn(next, date);
-      if (cardioMatchesPlan(entry.activityType, plan.focus) && !existing?.completed) {
+      if (matches && !existing?.completed) {
         const ensured = ensureSession(next, date);
         next = upsertSession(ensured.snapshot, {
           ...ensured.session,
@@ -359,6 +371,68 @@ function findMovement(name: string) {
   }
   if (target.length < 4) return undefined;
   return MOVEMENTS.find((movement) => movement.name.toLowerCase().includes(target));
+}
+
+export function addLoggedSession(
+  snapshot: AppSnapshot,
+  date: string,
+  input: { title: string; kind: LoggedSession['kind']; time: string; durationMin: number | null; skipPlan: boolean },
+): AppSnapshot {
+  const ensured = ensureSession(snapshot, date);
+  const session = ensured.session;
+  const entry: LoggedSession = {
+    id: uid(),
+    title: input.title,
+    kind: input.kind,
+    time: input.time,
+    durationMin: input.durationMin,
+    note: '',
+  };
+  return upsertSession(ensured.snapshot, {
+    ...session,
+    dirty: true,
+    loggedSessions: [...(session.loggedSessions ?? []), entry],
+    planOutcome: input.skipPlan ? 'skipped' : (session.planOutcome ?? 'open'),
+  });
+}
+
+export function removeLoggedSession(snapshot: AppSnapshot, date: string, id: string): AppSnapshot {
+  const existing = sessionOn(snapshot, date);
+  if (!existing) return snapshot;
+  return upsertSession(snapshot, {
+    ...existing,
+    loggedSessions: (existing.loggedSessions ?? []).filter((item) => item.id !== id),
+  });
+}
+
+/** Move the planned workout to another day. Sessions he already logged stay put. */
+export function movePlannedWorkout(snapshot: AppSnapshot, from: string, to: string) {
+  const moved = retargetWeek(snapshot, from, to);
+  if (!moved.ok) return moved;
+  let next = moved.snapshot;
+  for (const date of [from, to]) {
+    const existing = sessionOn(next, date);
+    if (!existing) continue;
+    const plan = planFor(next, date);
+    next = upsertSession(next, {
+      ...existing,
+      title: plan.title,
+      focus: plan.focus,
+      summary: plan.summary,
+      guidance: plan.guidance,
+      exercises: plan.exercises.map((exercise) => exerciseFromPlan(exercise)),
+      style: plan.style,
+      rounds: plan.rounds,
+      optionalRest: plan.optionalRest,
+      rest: plan.rest,
+      planKey: plan.planKey,
+      phase: plan.phase,
+      eventId: plan.eventId,
+      loggedSessions: existing.loggedSessions ?? [],
+      planOutcome: existing.planOutcome,
+    });
+  }
+  return { ok: true as const, snapshot: next };
 }
 
 export function resetNutrition(snapshot: AppSnapshot): AppSnapshot {

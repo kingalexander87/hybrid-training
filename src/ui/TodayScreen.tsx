@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { formatDay, todayISO } from '../domain/dates';
 import { daysOutLabel } from '../domain/plan';
 import { PHASE_LABEL } from '../domain/types';
@@ -10,16 +11,21 @@ import { prescription } from './format';
 import { useEditorFocus } from './editorFocus';
 import { WeekStrip } from './WeekStrip';
 import { QuickLog } from './QuickLog';
+import { LoggedDay } from './LoggedDay';
 
 export function TodayScreen({ selectedDate }: { selectedDate?: string }) {
   const { snapshot, open, update } = useStore();
+  const [showPlan, setShowPlan] = useState(false);
   const { activeId, setActiveId } = useEditorFocus();
   const today = todayISO();
   const focus = selectedDate ?? today;
   const plan = planFor(snapshot, focus);
   const saved = sessionOn(snapshot, focus);
   const locked = Boolean(saved && (saved.dirty || saved.completed || saved.restedInstead));
-  const title = locked && saved ? saved.title : plan.title;
+  const logged = saved?.loggedSessions ?? [];
+  const skipped = saved?.planOutcome === 'skipped';
+  const planQuiet = skipped && logged.length > 0;
+  const title = skipped && logged.length > 0 ? logged.map((item) => item.title).join(' + ') : locked && saved ? saved.title : plan.title;
   const summary = locked && saved ? saved.summary : plan.summary;
   const guidance = locked && saved ? saved.guidance : plan.guidance;
   const exercises = saved && saved.exercises.length > 0 ? saved.exercises : plan.exercises;
@@ -73,13 +79,21 @@ export function TodayScreen({ selectedDate }: { selectedDate?: string }) {
       ) : null}
       {plan.showBanner && plan.phaseNote ? <p className="note">{plan.phaseNote}</p> : null}
       <h2 className="session-title">{rested ? 'Rest' : title}</h2>
-      <p className="lede">{rested ? 'You marked today as rest.' : summary}</p>
+      {skipped ? <p className="note">Planned {plan.title} skipped.</p> : null}
+      {!skipped && logged.length > 0 ? <p className="note">Also logged: {logged.map((item) => item.title).join(', ')}.</p> : null}
+      <p className="lede">{rested ? 'You marked today as rest.' : skipped ? 'Logged instead of the plan.' : summary}</p>
       {guidance && !rested && !plan.rest ? <p className="guidance">{guidance}</p> : null}
       {done ? <p className="done-flag">Done today.</p> : null}
       {plan.rest && !locked ? (
         <div className="actions">
           <button type="button" className="btn primary" onClick={() => open({ name: 'session', date: focus })}>
             I trained anyway
+          </button>
+        </div>
+      ) : planQuiet ? (
+        <div className="actions">
+          <button type="button" className="btn text" aria-expanded={showPlan} onClick={() => setShowPlan((openPlan) => !openPlan)}>
+            {showPlan ? 'Hide skipped plan' : 'View skipped plan'}
           </button>
         </div>
       ) : (
@@ -94,7 +108,7 @@ export function TodayScreen({ selectedDate }: { selectedDate?: string }) {
           ) : null}
         </div>
       )}
-      {!rested && exercises.length > 0 ? (
+      {(!planQuiet || showPlan) && !rested && exercises.length > 0 ? (
         <ol className="preview">
           {exercises.map((exercise) => (
             <li key={exercise.id}>
@@ -113,6 +127,12 @@ export function TodayScreen({ selectedDate }: { selectedDate?: string }) {
           ))}
         </ol>
       ) : null}
+      {planQuiet && showPlan ? (
+        <button type="button" className="btn ghost" onClick={() => open({ name: 'session', date: focus })}>
+          Open planned workout
+        </button>
+      ) : null}
+      <LoggedDay date={focus} planTitle={plan.title} session={saved} />
       <QuickLog date={focus} />
     </div>
   );

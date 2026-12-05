@@ -85,6 +85,22 @@ export function swapTrainingDays(
   };
 }
 
+/** Change which plan shows on these two dates. Logged sessions stay on the calendar day. */
+export function retargetWeek(snapshot: AppSnapshot, dateA: string, dateB: string): SwapResult {
+  if (dateA === dateB) return { ok: false, reason: 'same-day' };
+  const monday = mondayOf(dateA);
+  if (mondayOf(dateB) !== monday) return { ok: false, reason: 'different-week' };
+  const order = swapOffsets(orderForWeek(snapshot.settings, monday), diffDays(monday, dateA), diffDays(monday, dateB));
+  const weekLayouts = [
+    ...(snapshot.settings.weekLayouts ?? []).filter((item) => item.weekOf !== monday),
+    { weekOf: monday, order },
+  ];
+  return {
+    ok: true,
+    snapshot: stamp(snapshot, { settings: { ...snapshot.settings, weekLayouts } }),
+  };
+}
+
 export function makeWeekDefault(snapshot: AppSnapshot, date: string): AppSnapshot {
   const monday = mondayOf(date);
   const order = orderForWeek(snapshot.settings, monday);
